@@ -18,7 +18,7 @@ body { margin: 0; min-height: 100dvh; background: var(--bg); }
 #app {
   display: grid;
   grid-template-columns: 1fr 320px;
-  min-height: 100dvh;
+  height: 100dvh;
 }
 
 #stage {
@@ -80,6 +80,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 
 #panel {
+  max-height: 100dvh;
+  overflow-y: auto;
   background: var(--panel);
   padding: 20px;
   display: flex;
@@ -108,6 +110,23 @@ button:disabled { opacity: 0.5; cursor: default; }
   transition: color 0.15s;
 }
 #count.flash { color: var(--accent); }
+.count-line { display: flex; justify-content: center; align-items: baseline; gap: 6px; }
+.count-target { font-size: 2rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wod-status { color: var(--muted); font-size: 0.9rem; letter-spacing: 0.04em; }
+.wod-current { color: var(--text); font-size: 1.3rem; font-weight: 700; margin-top: 2px; }
+.wod-next { color: var(--muted); margin-top: 6px; }
+.wod-builder { display: flex; flex-direction: column; gap: 8px; }
+.wod-error { color: var(--bad); font-size: 0.85rem; white-space: pre-line; }
+.wod-error:empty { display: none; }
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: #11141a;
+  border: 1px solid #2b303b;
+  border-radius: 8px;
+  padding: 8px 10px;
+  resize: vertical;
+}
 .phase { font-size: 1.4rem; font-weight: 700; color: var(--muted); letter-spacing: 0.1em; }
 .phase.down { color: var(--warn); }
 .phase.up { color: var(--accent); }
@@ -213,6 +232,8 @@ select, input[type='number'] {
 
 @media (max-width: 800px) {
   #app { grid-template-columns: 1fr; grid-template-rows: 60dvh auto; }
+  #panel { max-height: none; }
+  #app { height: auto; min-height: 100dvh; }
   #panel { padding: 16px; }
   #count { font-size: 5rem; }
 }

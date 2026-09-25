@@ -10,6 +10,7 @@ import { SubjectTracker } from './core/subjectTracker';
 import { clientToVideo } from './ui/coords';
 import { analyze } from './core/analysis';
 import { renderSummary } from './ui/summaryView';
+import { PRESETS, WodProgress, formatSegments, parseSegments, type WodDef } from './core/wod';
 import { WorkoutClock, type ClockEvent, type ClockMode } from './core/workoutClock';
 import { beep, setVoiceEnabled, speak } from './ui/audio';
 import { formatTime } from './ui/format';
@@ -29,6 +30,7 @@ const statusEl = $('status');
 const hintEl = $('hint');
 const countdownEl = $('countdown');
 const countEl = $('count');
+const countTargetEl = $('count-target');
 const phaseEl = $('phase');
 const clockEl = $('clock');
 const feedbackEl = $('feedback');
@@ -43,6 +45,21 @@ const minutesInput = $<HTMLInputElement>('minutes-input');
 const targetField = $('target-field');
 const targetInput = $<HTMLInputElement>('target-input');
 const workoutBtn = $<HTMLButtonElement>('workout-btn');
+const wodEls = {
+  builder: $('wod-builder'),
+  preset: $<HTMLSelectElement>('wod-preset'),
+  type: $<HTMLSelectElement>('wod-type'),
+  roundsField: $('wod-rounds-field'),
+  rounds: $<HTMLInputElement>('wod-rounds'),
+  minutesLabel: $('wod-minutes-label'),
+  minutes: $<HTMLInputElement>('wod-minutes'),
+  text: $<HTMLTextAreaElement>('wod-text'),
+  error: $('wod-error'),
+  status: $('wod-status'),
+  round: $('wod-round'),
+  current: $('wod-current'),
+  next: $('wod-next'),
+};
 const summaryDialog = $<HTMLDialogElement>('summary');
 const summaryEls = {
   tiles: $('summary-tiles'),
@@ -76,6 +93,8 @@ const autoDetector = new AutoDetector();
 /** Auto mode: detect the movement first, then count it. */
 let autoMode = false;
 const tracker = new SubjectTracker();
+/** Active WOD (only while a WOD workout is set up/running). */
+let wod: WodProgress | null = null;
 multiToggle.checked = loadSetting(MULTI_KEY) === '1';
 
 let detector: Detector | null = null;
@@ -249,11 +268,43 @@ function handleRepEvent(event: RepEvent | null, now: number): void {
   }
   const { accepted, finished } = clock.addRep(now, exercise.id);
   if (!accepted) return;
-  renderCount();
   countEl.classList.add('flash');
   setTimeout(() => countEl.classList.remove('flash'), 250);
-  if (finished) handleClockEvent(finished);
-  else speak(String(clock.reps.length));
+  if (finished) {
+    renderCount();
+    handleClockEvent(finished);
+    return;
+  }
+  if (wod) {
+    advanceWod(now);
+    return;
+  }
+  renderCount();
+  speak(String(clock.reps.length));
+}
+
+/** Move the WOD forward by one rep: switch movement, announce what's next, finish when done. */
+function advanceWod(now: number): void {
+  if (!wod) return;
+  const events = wod.addRep(now);
+  let announced = false;
+  for (const e of events) {
+    if (e.type === 'finished') {
+      renderWod();
+      const fin = clock.complete(now);
+      if (fin) handleClockEvent(fin);
+      return;
+    }
+    if (e.type === 'segmentDone') {
+      setActiveExercise(getExercise(e.next.exerciseId));
+      beep(990, 200);
+      const roundDone = events.some((x) => x.type === 'roundDone');
+      speak(`${roundDone ? `Round ${wod.round}. ` : ''}${e.next.reps} ${getExercise(e.next.exerciseId).name}`);
+      announced = true;
+    }
+  }
+  if (!announced) speak(String(wod.repsInSegment));
+  renderWod();
 }
 
 function handleClockEvent(event: ClockEvent): void {
@@ -275,8 +326,9 @@ function handleClockEvent(event: ClockEvent): void {
       beep(440, 600);
       const reps = clock.reps.length;
       const time = formatTime(clock.elapsedMs(performance.now()));
-      const msg =
-        event.reason === 'target'
+      const msg = wod
+        ? wodFinishMessage(event.reason, time)
+        : event.reason === 'target'
           ? `Done! ${reps} reps in ${time}`
           : event.reason === 'stopped'
             ? `Stopped. ${reps} reps in ${time}`
@@ -296,10 +348,22 @@ setInterval(() => {
   renderClock(now);
 }, CLOCK_TICK_MS);
 
+function wodFinishMessage(reason: string, time: string): string {
+  const w = wod!;
+  if (reason === 'target') return `Done! ${w.def.name} in ${time}`;
+  const score = w.roundsPlusReps() ?? '';
+  if (reason === 'stopped') return `Stopped at ${time}. ${score}`;
+  return w.def.type === 'amrap' ? `Time! ${score}` : `Time cap! ${score}`;
+}
+
 function readClockMode(): ClockMode {
   const minutes = Math.max(0.25, Number(minutesInput.value) || 1);
   const target = Math.max(1, Math.round(Number(targetInput.value) || 1));
   switch (modeSelect.value) {
+    case 'wod': {
+      const wodMs = Math.max(1, Number(wodEls.minutes.value) || 1) * 60_000;
+      return wodEls.type.value === 'amrap' ? { kind: 'amrap', durationMs: wodMs } : { kind: 'forTime', capMs: wodMs };
+    }
     case 'amrap':
       return { kind: 'amrap', durationMs: minutes * 60_000 };
     case 'forTime':
@@ -313,11 +377,26 @@ function openSummary(): void {
   const now = performance.now();
   const startAt = clock.startedAt ?? now;
   const a = analyze(clock.reps, clock.noReps, startAt, startAt + clock.elapsedMs(now), (id) => getExercise(id).name);
+  if (wod) a.insights.unshift(...wodInsights(wod, startAt, now));
   renderSummary(a, summaryEls, (id) => getExercise(id).name);
   if (!summaryDialog.open) summaryDialog.showModal();
 }
 
+function wodInsights(w: WodProgress, startAt: number, now: number): string[] {
+  const out: string[] = [];
+  const time = formatTime(clock.elapsedMs(now));
+  const score = w.roundsPlusReps();
+  out.push(`${w.def.name}: ${score === null ? `finished in ${time}` : score}.`);
+  if (w.roundTimes.length) {
+    const splits = w.roundTimes.map((t, i) => formatTime(t - (i === 0 ? startAt : w.roundTimes[i - 1])));
+    out.push(`Round splits: ${splits.join(', ')}.`);
+  }
+  return out;
+}
+
 function resetAll(): void {
+  wod = null;
+  renderWod();
   if (autoMode) {
     autoDetector.reset();
     renderPicker();
@@ -373,7 +452,25 @@ function drawSkeleton(landmarks: Point3[], color: string, lineWidth: number, joi
 }
 
 function renderCount(): void {
-  countEl.textContent = String(clock.reps.length);
+  countTargetEl.hidden = !wod;
+  if (wod) {
+    countEl.textContent = String(wod.repsInSegment);
+    countTargetEl.textContent = `/ ${wod.current.reps}`;
+  } else {
+    countEl.textContent = String(clock.reps.length);
+  }
+}
+
+function renderWod(): void {
+  wodEls.status.hidden = !wod;
+  wodEls.next.hidden = !wod;
+  renderCount();
+  if (!wod) return;
+  const d = wod.def;
+  wodEls.round.textContent = `${d.name.toUpperCase()} · ROUND ${wod.round}${d.type === 'forTime' ? ` / ${d.rounds}` : ''}`;
+  wodEls.current.textContent = wod.finished ? 'Finished' : getExercise(wod.current.exerciseId).name;
+  const next = wod.finished ? null : wod.upNext;
+  wodEls.next.textContent = next ? `Next: ${next.reps} ${getExercise(next.exerciseId).name}` : wod.finished ? '' : 'Last movement!';
 }
 
 function renderPhase(): void {
@@ -399,7 +496,13 @@ function renderWorkoutControls(): void {
   minutesField.hidden = mode !== 'amrap';
   targetField.hidden = mode !== 'forTime';
   workoutBtn.hidden = mode === 'free';
+  wodEls.builder.hidden = mode !== 'wod';
+  const amrap = wodEls.type.value === 'amrap';
+  wodEls.roundsField.hidden = amrap;
+  wodEls.minutesLabel.textContent = amrap ? 'Duration (min)' : 'Cap (min)';
   const active = clock.status === 'countdown' || clock.status === 'running';
+  for (const el of [wodEls.preset, wodEls.type, wodEls.rounds, wodEls.minutes, wodEls.text]) el.disabled = active;
+  for (const btn of picker.querySelectorAll('button')) btn.disabled = active && wod !== null;
   workoutBtn.textContent = active ? 'Stop' : clock.status === 'finished' ? 'Start again' : 'Start workout';
   workoutBtn.classList.toggle('stop', active);
   modeSelect.disabled = active;
@@ -462,24 +565,93 @@ workoutBtn.addEventListener('click', async () => {
     if (e) handleClockEvent(e);
     return;
   }
+  let def: WodDef | null = null;
+  if (modeSelect.value === 'wod') {
+    const parsed = readWodDef();
+    wodEls.error.textContent = parsed.errors.join('\n');
+    if (!parsed.def) return;
+    def = parsed.def;
+  }
   if (!(await ensureStarted())) return;
   resetAll();
+  if (def) {
+    wod = new WodProgress(def);
+    setActiveExercise(getExercise(wod.current.exerciseId));
+    renderWod();
+  }
   clock.start(performance.now());
   renderWorkoutControls();
 });
 
+// ---------- WOD builder ----------
+
+function readWodDef(): { def: WodDef | null; errors: string[] } {
+  const { segments, errors } = parseSegments(wodEls.text.value);
+  if (errors.length) return { def: null, errors };
+  const preset = PRESETS[Number(wodEls.preset.value)];
+  return {
+    def: {
+      name: preset?.name ?? 'WOD',
+      type: wodEls.type.value === 'amrap' ? 'amrap' : 'forTime',
+      rounds: Math.max(1, Math.round(Number(wodEls.rounds.value) || 1)),
+      minutes: Math.max(1, Number(wodEls.minutes.value) || 1),
+      segments,
+    },
+    errors: [],
+  };
+}
+
+function loadPreset(p: WodDef): void {
+  wodEls.type.value = p.type;
+  wodEls.rounds.value = String(p.rounds);
+  wodEls.minutes.value = String(p.minutes);
+  wodEls.text.value = formatSegments(p.segments, (id) => getExercise(id).name);
+  wodEls.error.textContent = '';
+}
+
+wodEls.preset.append(new Option('Custom', ''));
+PRESETS.forEach((p, i) => {
+  const desc = p.type === 'amrap' ? `AMRAP ${p.minutes}` : `${p.rounds} rounds for time`;
+  wodEls.preset.append(new Option(`${p.name} (${desc})`, String(i)));
+});
+wodEls.preset.value = '1';
+loadPreset(PRESETS[1]);
+
+wodEls.preset.addEventListener('change', () => {
+  const p = PRESETS[Number(wodEls.preset.value)];
+  if (wodEls.preset.value !== '' && p) loadPreset(p);
+  resetAll();
+});
+for (const el of [wodEls.type, wodEls.rounds, wodEls.minutes, wodEls.text]) {
+  el.addEventListener('input', () => {
+    wodEls.preset.value = '';
+    wodEls.error.textContent = '';
+  });
+  el.addEventListener('change', resetAll);
+}
+
 // ---------- Exercise picker ----------
 
-function selectExercise(next: ExerciseDef | typeof AUTO_ID): void {
-  autoMode = next === AUTO_ID;
-  if (next !== AUTO_ID) {
-    exercise = next;
-    counter = new RepCounter(exercise.config);
-    angleFilter = new OneEuroFilter(1.0, 0.01);
-  }
+/** Switch the counted movement without touching the workout log (used by WODs and the picker). */
+function setActiveExercise(next: ExerciseDef): void {
+  autoMode = false;
+  exercise = next;
+  counter = new RepCounter(exercise.config);
+  angleFilter = new OneEuroFilter(1.0, 0.01);
   autoDetector.reset();
-  saveSetting(EXERCISE_KEY, autoMode ? AUTO_ID : exercise.id);
   renderPicker();
+  renderPhase();
+}
+
+function selectExercise(next: ExerciseDef | typeof AUTO_ID): void {
+  if (next === AUTO_ID) {
+    autoMode = true;
+    autoDetector.reset();
+    renderPicker();
+  } else {
+    setActiveExercise(next);
+  }
+  saveSetting(EXERCISE_KEY, autoMode ? AUTO_ID : exercise.id);
   // Mid-workout switches keep the log; otherwise start fresh.
   if (clock.status !== 'running' && clock.status !== 'countdown') resetAll();
   renderPhase();

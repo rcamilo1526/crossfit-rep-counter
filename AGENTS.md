@@ -35,6 +35,7 @@ src/
     autoDetect.ts         AutoDetector: shadow counters for every movement, locks after 2 reps (priority = most specific)
     subjectTracker.ts     follows one athlete across frames when several poses are detected (tap to pick)
     analysis.ts           analyze(rep log): gaps, buckets, breaks, pace change, per-movement splits, text insights
+    wod.ts                WOD definition, presets, text parser ("10 push-ups"), WodProgress (segments/rounds/score)
     workoutClock.ts       workout timing (free / AMRAP / For Time), 3-2-1 countdown, rep + no-rep log
     exercises/
       types.ts            ExerciseDef + Measurement ({ ok, value, side } | { ok: false, hint })

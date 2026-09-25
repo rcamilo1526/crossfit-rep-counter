@@ -24,9 +24,14 @@
       <aside id="panel">
         <div id="exercise-picker" class="picker" role="radiogroup" aria-label="Movement"></div>
         <div class="count-box">
-          <div id="count">0</div>
+          <div id="wod-status" class="wod-status" hidden>
+            <div id="wod-round"></div>
+            <div id="wod-current" class="wod-current"></div>
+          </div>
+          <div class="count-line"><span id="count">0</span><span id="count-target" class="count-target" hidden></span></div>
           <div id="phase" class="phase">—</div>
           <div id="clock" class="clock" hidden>0:00</div>
+          <div id="wod-next" class="wod-next" hidden></div>
         </div>
         <div id="feedback" class="feedback"></div>
         <section class="workout" aria-label="Workout">
@@ -36,11 +41,29 @@
               <option value="free">Free count</option>
               <option value="amrap">AMRAP: max reps in time</option>
               <option value="forTime">For time: N reps, fastest</option>
+              <option value="wod">WOD: multiple movements</option>
             </select>
           </label>
           <div class="field-row">
             <label class="field" id="minutes-field" hidden>Minutes <input id="minutes-input" type="number" min="0.25" step="0.25" value="2" /></label>
             <label class="field" id="target-field" hidden>Reps <input id="target-input" type="number" min="1" step="1" value="20" /></label>
+          </div>
+          <div id="wod-builder" class="wod-builder" hidden>
+            <label class="field">Preset <select id="wod-preset"></select></label>
+            <div class="field-row">
+              <label class="field">Type
+                <select id="wod-type">
+                  <option value="forTime">For time</option>
+                  <option value="amrap">AMRAP</option>
+                </select>
+              </label>
+              <label class="field" id="wod-rounds-field">Rounds <input id="wod-rounds" type="number" min="1" step="1" value="2" /></label>
+              <label class="field"><span id="wod-minutes-label">Cap (min)</span> <input id="wod-minutes" type="number" min="1" step="1" value="5" /></label>
+            </div>
+            <label class="field">Movements, one per line
+              <textarea id="wod-text" rows="4" spellcheck="false" placeholder="5 pull-ups&#10;10 push-ups&#10;15 air squats"></textarea>
+            </label>
+            <div id="wod-error" class="wod-error" role="alert"></div>
           </div>
           <button id="workout-btn" class="primary" hidden>Start workout</button>
         </section>

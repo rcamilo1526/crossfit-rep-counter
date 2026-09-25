@@ -10,7 +10,7 @@ order they get implemented, because each one builds on the previous. Each featur
 | 3 | Automatic movement recognition | ✅ Done |
 | 4 | Follow a single athlete when several people are in view | ✅ Done |
 | 5 | Workout metrics: time between reps, pace, breaks, short written analysis | ✅ Done |
-| 6 | Full WOD mode: define a WOD, and the app tracks movements, reps, rounds and time | Planned |
+| 6 | Full WOD mode: define a WOD, and the app tracks movements, reps, rounds and time | ✅ Done |
 
 ---
 
@@ -99,7 +99,7 @@ movement can be recognised from its first rep and switching mid-set can be detec
     aliases such as "squat", "pushups" and "wallball".
   - **`WodProgress`** walks through the segments and rounds, switches the active movement, and reports
     segment, round and finish events. It computes the score (time for For Time, rounds + reps for AMRAP).
-- **Presets**: *Cindy* (AMRAP 20: 5 pull-ups, 10 push-ups, 15 squats) and a *Quick test* (For Time, 2 rounds: 5 squats, 5 push-ups).
+- **Presets**: *Cindy* (AMRAP 20: 5 pull-ups, 10 push-ups, 15 squats), a *Quick test* (For Time, 2 rounds: 5 squats, 5 push-ups) and a *Burpee ladder* (3 rounds: 10 burpees, 15 sit-ups, 20 jumping jacks).
 - UI: a WOD builder (type, rounds, minutes, movement list), the current movement with a "next up" line, round
   progress, and voice cues ("Next: 10 push-ups").
 - The analysis adds **per-movement splits**: time and reps per segment.
