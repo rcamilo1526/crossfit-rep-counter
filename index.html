@@ -47,6 +47,7 @@
         <div class="controls">
           <button id="reset-btn">Reset</button>
           <button id="flip-btn">Flip camera</button>
+          <button id="summary-btn">Summary</button>
           <label><input type="checkbox" id="voice-toggle" checked /> Voice</label>
           <label><input type="checkbox" id="skeleton-toggle" checked /> Skeleton</label>
           <label title="Tracks up to 4 people and follows one athlete. Uses more CPU."><input type="checkbox" id="multi-toggle" /> Several people in view</label>
@@ -60,6 +61,26 @@
         </dl>
       </aside>
     </main>
+    <dialog id="summary" class="summary" aria-labelledby="summary-title">
+      <header>
+        <h2 id="summary-title">Workout summary</h2>
+        <button id="summary-close" type="button">Close</button>
+      </header>
+      <div id="summary-tiles" class="tiles"></div>
+      <figure class="chart">
+        <figcaption id="chart-title">Reps over time</figcaption>
+        <div class="chart-wrap">
+          <div id="summary-chart"></div>
+          <div id="chart-tip" class="chart-tip" hidden></div>
+        </div>
+      </figure>
+      <h3>Analysis</h3>
+      <ul id="summary-insights" class="insights"></ul>
+      <details>
+        <summary>Table view</summary>
+        <table id="summary-table"></table>
+      </details>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

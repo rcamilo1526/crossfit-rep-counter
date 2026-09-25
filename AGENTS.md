@@ -23,7 +23,7 @@ Run `npm test` and `npm run build` before committing. Both must pass.
 ```
 src/
   main.ts                 UI wiring: camera, frame loop, exercise picker, skeleton drawing, voice, debug panel
-  ui/                     small DOM/browser helpers (audio: speech + beeps, format: time strings, coords: tap → video coords)
+  ui/                     small DOM/browser helpers (audio: speech + beeps, format: time strings, coords: tap → video coords, summaryView: summary dialog with tiles, SVG bar chart, table and insights)
   style.css
   core/                   framework-free, unit-testable logic (no DOM access here)
     poseDetector.ts       creates PoseLandmarker (GPU → CPU fallback), loads model from public/
@@ -34,6 +34,7 @@ src/
     repCounter.ts         generic hysteresis rep state machine (waiting → up → down → up = rep)
     autoDetect.ts         AutoDetector: shadow counters for every movement, locks after 2 reps (priority = most specific)
     subjectTracker.ts     follows one athlete across frames when several poses are detected (tap to pick)
+    analysis.ts           analyze(rep log): gaps, buckets, breaks, pace change, per-movement splits, text insights
     workoutClock.ts       workout timing (free / AMRAP / For Time), 3-2-1 countdown, rep + no-rep log
     exercises/
       types.ts            ExerciseDef + Measurement ({ ok, value, side } | { ok: false, hint })

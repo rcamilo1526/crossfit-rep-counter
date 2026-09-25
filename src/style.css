@@ -162,6 +162,55 @@ select, input[type='number'] {
 }
 #debug dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 
+/* ---------- Summary dialog ---------- */
+.summary {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  border: 1px solid #2b303b;
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+}
+.summary::backdrop { background: rgba(0, 0, 0, 0.6); }
+.summary header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.summary h2 { margin: 0; font-size: 1.3rem; }
+.summary h3 { margin: 16px 0 6px; font-size: 1rem; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-top: 16px; }
+.tile { background: #11141a; border-radius: 10px; padding: 10px 12px; }
+.tile-value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile-label { color: var(--muted); font-size: 0.8rem; }
+
+.chart { margin: 16px 0 0; }
+.chart figcaption { color: var(--muted); font-size: 0.85rem; margin-bottom: 4px; }
+.chart-wrap { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart .bar { fill: var(--accent); }
+.chart .grid { stroke: #2b303b; stroke-width: 1; }
+.chart .axis { stroke: #3a404d; stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; }
+.chart .value { fill: var(--text); font-size: 12px; font-weight: 600; }
+.chart .hit { fill: transparent; }
+.chart .hit:hover { fill: rgba(255, 255, 255, 0.04); }
+.chart-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 8px));
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #0b0d11;
+  border: 1px solid #2b303b;
+  font-size: 0.8rem;
+}
+
+.insights { margin: 0; padding-left: 20px; line-height: 1.5; }
+.summary details { margin-top: 12px; color: var(--muted); }
+.summary table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.summary th, .summary td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #2b303b; }
+.summary td { color: var(--text); }
+
 @media (max-width: 800px) {
   #app { grid-template-columns: 1fr; grid-template-rows: 60dvh auto; }
   #panel { padding: 16px; }

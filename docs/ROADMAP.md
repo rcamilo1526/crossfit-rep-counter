@@ -9,7 +9,7 @@ order they get implemented, because each one builds on the previous. Each featur
 | 2 | More CrossFit movements (sit-up, jumping jack, lunge, KB swing, wall ball/thruster, pull-up, burpee) | ✅ Done |
 | 3 | Automatic movement recognition | ✅ Done |
 | 4 | Follow a single athlete when several people are in view | ✅ Done |
-| 5 | Workout metrics: time between reps, pace, breaks, short written analysis | Planned |
+| 5 | Workout metrics: time between reps, pace, breaks, short written analysis | ✅ Done |
 | 6 | Full WOD mode: define a WOD, and the app tracks movements, reps, rounds and time | Planned |
 
 ---

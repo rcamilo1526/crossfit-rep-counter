@@ -8,6 +8,8 @@ import type { Point3 } from './core/landmarks';
 import { AutoDetector, type Track } from './core/autoDetect';
 import { SubjectTracker } from './core/subjectTracker';
 import { clientToVideo } from './ui/coords';
+import { analyze } from './core/analysis';
+import { renderSummary } from './ui/summaryView';
 import { WorkoutClock, type ClockEvent, type ClockMode } from './core/workoutClock';
 import { beep, setVoiceEnabled, speak } from './ui/audio';
 import { formatTime } from './ui/format';
@@ -41,6 +43,15 @@ const minutesInput = $<HTMLInputElement>('minutes-input');
 const targetField = $('target-field');
 const targetInput = $<HTMLInputElement>('target-input');
 const workoutBtn = $<HTMLButtonElement>('workout-btn');
+const summaryDialog = $<HTMLDialogElement>('summary');
+const summaryEls = {
+  tiles: $('summary-tiles'),
+  chartTitle: $('chart-title'),
+  chart: $('summary-chart'),
+  tip: $('chart-tip'),
+  table: $<HTMLTableElement>('summary-table'),
+  insights: $('summary-insights'),
+};
 const dbg = {
   metricLabel: $('dbg-metric-label'),
   angle: $('dbg-angle'),
@@ -272,6 +283,7 @@ function handleClockEvent(event: ClockEvent): void {
             : `Time! ${reps} reps`;
       showFeedback(msg, 6000);
       speak(msg);
+      setTimeout(openSummary, 1500);
       break;
     }
   }
@@ -295,6 +307,14 @@ function readClockMode(): ClockMode {
     default:
       return { kind: 'free' };
   }
+}
+
+function openSummary(): void {
+  const now = performance.now();
+  const startAt = clock.startedAt ?? now;
+  const a = analyze(clock.reps, clock.noReps, startAt, startAt + clock.elapsedMs(now), (id) => getExercise(id).name);
+  renderSummary(a, summaryEls, (id) => getExercise(id).name);
+  if (!summaryDialog.open) summaryDialog.showModal();
 }
 
 function resetAll(): void {
@@ -405,6 +425,8 @@ startBtn.addEventListener('click', async () => {
 });
 
 $('reset-btn').addEventListener('click', resetAll);
+$('summary-btn').addEventListener('click', openSummary);
+$('summary-close').addEventListener('click', () => summaryDialog.close());
 
 $('flip-btn').addEventListener('click', async () => {
   facingMode = facingMode === 'user' ? 'environment' : 'user';
