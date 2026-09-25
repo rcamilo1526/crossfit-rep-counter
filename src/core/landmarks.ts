@@ -1,0 +1,19 @@
+// MediaPipe Pose Landmarker indices (33-point model).
+export const LM = {
+  NOSE: 0,
+  L_SHOULDER: 11,
+  R_SHOULDER: 12,
+  L_HIP: 23,
+  R_HIP: 24,
+  L_KNEE: 25,
+  R_KNEE: 26,
+  L_ANKLE: 27,
+  R_ANKLE: 28,
+} as const;
+
+export interface Point3 {
+  x: number;
+  y: number;
+  z: number;
+  visibility?: number;
+}

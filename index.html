@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Squat Counter</title>
+  </head>
+  <body>
+    <main id="app">
+      <div id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div id="hint" class="hint" hidden></div>
+        <div id="start-screen">
+          <h1>Squat Counter</h1>
+          <p>Put your camera 2–3 m away, at hip height, a bit to your side, and keep your whole body in frame.</p>
+          <button id="start-btn">Start camera</button>
+          <p id="status" class="status"></p>
+        </div>
+      </div>
+
+      <aside id="panel">
+        <div class="count-box">
+          <div id="count">0</div>
+          <div id="phase" class="phase">—</div>
+        </div>
+        <div id="feedback" class="feedback"></div>
+        <div class="controls">
+          <button id="reset-btn">Reset</button>
+          <button id="flip-btn">Flip camera</button>
+          <label><input type="checkbox" id="voice-toggle" checked /> Voice</label>
+          <label><input type="checkbox" id="skeleton-toggle" checked /> Skeleton</label>
+        </div>
+        <dl id="debug">
+          <dt>Knee angle</dt><dd id="dbg-angle">—</dd>
+          <dt>Leg used</dt><dd id="dbg-side">—</dd>
+          <dt>Pose FPS</dt><dd id="dbg-fps">—</dd>
+          <dt>Inference</dt><dd id="dbg-ms">—</dd>
+          <dt>Backend</dt><dd id="dbg-backend">—</dd>
+        </dl>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
