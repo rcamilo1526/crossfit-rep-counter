@@ -10,6 +10,8 @@ export interface RepCounterConfig {
   upThreshold: number;
   /** Going below this without reaching downThreshold and returning up = partial rep. */
   partialThreshold: number;
+  /** Feedback shown for a partial rep. */
+  partialReason: string;
   /** Consecutive frames required to confirm a threshold crossing. */
   dwellFrames: number;
   /** Reps faster than this are treated as noise. */
@@ -60,7 +62,7 @@ export class RepCounter {
           // Came back to lockout: was it an attempted but too-shallow rep?
           const wasPartial = this.minSinceTop < partialThreshold;
           this.enterTop(t);
-          return wasPartial ? { type: 'no-rep', reason: 'Go deeper' } : null;
+          return wasPartial ? { type: 'no-rep', reason: this.cfg.partialReason } : null;
         }
         this.minSinceTop = Math.min(this.minSinceTop, value);
         if (this.belowDown >= dwellFrames) this.phase = 'down';

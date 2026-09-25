@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Squat Counter</title>
+    <title>Rep Counter</title>
   </head>
   <body>
     <main id="app">
@@ -13,14 +13,15 @@
         <canvas id="overlay"></canvas>
         <div id="hint" class="hint" hidden></div>
         <div id="start-screen">
-          <h1>Squat Counter</h1>
-          <p>Put your camera 2–3 m away, at hip height, a bit to your side, and keep your whole body in frame.</p>
+          <h1>Rep Counter</h1>
+          <p id="setup-hint"></p>
           <button id="start-btn">Start camera</button>
           <p id="status" class="status"></p>
         </div>
       </div>
 
       <aside id="panel">
+        <div id="exercise-picker" class="picker" role="radiogroup" aria-label="Movement"></div>
         <div class="count-box">
           <div id="count">0</div>
           <div id="phase" class="phase">—</div>
@@ -33,8 +34,8 @@
           <label><input type="checkbox" id="skeleton-toggle" checked /> Skeleton</label>
         </div>
         <dl id="debug">
-          <dt>Knee angle</dt><dd id="dbg-angle">—</dd>
-          <dt>Leg used</dt><dd id="dbg-side">—</dd>
+          <dt id="dbg-metric-label">Angle</dt><dd id="dbg-angle">—</dd>
+          <dt>Side used</dt><dd id="dbg-side">—</dd>
           <dt>Pose FPS</dt><dd id="dbg-fps">—</dd>
           <dt>Inference</dt><dd id="dbg-ms">—</dd>
           <dt>Backend</dt><dd id="dbg-backend">—</dd>

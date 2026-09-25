@@ -3,7 +3,7 @@ import { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { createDetector, type Detector } from './core/poseDetector';
 import { OneEuroFilter } from './core/oneEuro';
 import { RepCounter, type RepEvent } from './core/repCounter';
-import { SQUAT_CONFIG, squatFeatures } from './core/squat';
+import { EXERCISES, getExercise, type ExerciseDef } from './core/exercises';
 
 const TARGET_INFERENCE_FPS = 20;
 const MIN_FRAME_GAP_MS = 1000 / TARGET_INFERENCE_FPS;
@@ -21,7 +21,10 @@ const phaseEl = $('phase');
 const feedbackEl = $('feedback');
 const voiceToggle = $<HTMLInputElement>('voice-toggle');
 const skeletonToggle = $<HTMLInputElement>('skeleton-toggle');
+const picker = $('exercise-picker');
+const setupHintEl = $('setup-hint');
 const dbg = {
+  metricLabel: $('dbg-metric-label'),
   angle: $('dbg-angle'),
   side: $('dbg-side'),
   fps: $('dbg-fps'),
@@ -29,7 +32,10 @@ const dbg = {
   backend: $('dbg-backend'),
 };
 
-const counter = new RepCounter(SQUAT_CONFIG);
+const EXERCISE_KEY = 'rep-counter:exercise';
+
+let exercise: ExerciseDef = getExercise(loadSetting(EXERCISE_KEY));
+let counter = new RepCounter(exercise.config);
 const angleFilter = new OneEuroFilter(1.0, 0.01);
 
 let detector: Detector | null = null;
@@ -91,19 +97,19 @@ function processFrame(now: number): void {
 
   drawSkeleton(image);
 
-  const features = image && world ? squatFeatures(image, world) : null;
-  if (!features) {
-    showHint(image ? 'Step back: your hips, knees and ankles need to be visible' : 'No person detected');
+  const m = image && world ? exercise.measure(image, world) : { ok: false as const, hint: 'No person detected' };
+  if (!m.ok) {
+    showHint(m.hint);
     counter.update(null, now);
     angleFilter.reset();
     dbg.angle.textContent = '—';
     dbg.side.textContent = '—';
   } else {
     showHint(null);
-    const angle = angleFilter.filter(features.kneeAngle, now);
+    const angle = angleFilter.filter(m.value, now);
     handleEvent(counter.update(angle, now));
     dbg.angle.textContent = `${angle.toFixed(0)}°`;
-    dbg.side.textContent = features.side;
+    dbg.side.textContent = m.side;
   }
 
   renderPhase();
@@ -146,7 +152,7 @@ function drawSkeleton(landmarks: { x: number; y: number; visibility?: number }[]
 }
 
 function renderPhase(): void {
-  const labels = { waiting: 'STAND TALL', up: 'UP', down: 'DOWN' };
+  const labels = { waiting: exercise.startLabel, up: 'UP', down: 'DOWN' };
   phaseEl.textContent = labels[counter.phase];
   phaseEl.className = `phase ${counter.phase}`;
 }
@@ -209,12 +215,61 @@ $('start-btn').addEventListener('click', async () => {
   }
 });
 
-$('reset-btn').addEventListener('click', () => {
+function resetCount(): void {
   counter.reset();
   angleFilter.reset();
   countEl.textContent = '0';
+  feedbackEl.textContent = '';
   renderPhase();
-});
+}
+
+$('reset-btn').addEventListener('click', resetCount);
+
+// ---------- Exercise picker ----------
+
+function selectExercise(next: ExerciseDef): void {
+  exercise = next;
+  counter = new RepCounter(exercise.config);
+  saveSetting(EXERCISE_KEY, exercise.id);
+  for (const btn of picker.querySelectorAll('button')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.id === exercise.id));
+  }
+  setupHintEl.textContent = exercise.setupHint;
+  dbg.metricLabel.textContent = exercise.metricLabel;
+  resetCount();
+}
+
+for (const ex of EXERCISES) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.role = 'radio';
+  btn.dataset.id = ex.id;
+  btn.textContent = ex.name;
+  btn.addEventListener('click', () => {
+    if (ex.id === exercise.id) return;
+    selectExercise(ex);
+    if (startScreen.hidden) speak(ex.name);
+  });
+  picker.append(btn);
+}
+selectExercise(exercise);
+
+// Browser storage can be unavailable (private mode, blocked site data); the app works without it.
+function loadSetting(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function saveSetting(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+}
 
 $('flip-btn').addEventListener('click', async () => {
   facingMode = facingMode === 'user' ? 'environment' : 'user';

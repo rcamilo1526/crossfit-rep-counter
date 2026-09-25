@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RepCounter, type RepEvent } from '../src/core/repCounter';
-import { SQUAT_CONFIG } from '../src/core/squat';
+import { squat as squatDef } from '../src/core/exercises/squat';
+
+const SQUAT_CONFIG = squatDef.config;
 
 const FRAME_MS = 50; // 20 fps
 

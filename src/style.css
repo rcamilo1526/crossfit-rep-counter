@@ -83,6 +83,17 @@ button:hover { background: #2b313e; }
   gap: 16px;
 }
 
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #11141a;
+}
+.picker button { border: none; background: transparent; color: var(--muted); }
+.picker button[aria-checked='true'] { background: var(--accent); color: #07140c; }
+
 .count-box { text-align: center; }
 #count {
   font-size: clamp(6rem, 18vw, 11rem);
