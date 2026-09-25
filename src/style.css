@@ -97,6 +97,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .picker button { border: none; background: transparent; color: var(--muted); }
 .picker button[aria-checked='true'] { background: var(--accent); color: #07140c; }
+.picker button.auto { grid-column: 1 / -1; border: 1px dashed #2b303b; }
 
 .count-box { text-align: center; }
 #count {

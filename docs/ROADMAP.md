@@ -7,7 +7,7 @@ order they get implemented, because each one builds on the previous. Each featur
 |---|---|---|
 | 1 | Workout timer: 3-2-1 countdown, AMRAP (reps in N minutes), For Time (N reps as fast as possible) | ✅ Done |
 | 2 | More CrossFit movements (sit-up, jumping jack, lunge, KB swing, wall ball/thruster, pull-up, burpee) | ✅ Done |
-| 3 | Automatic movement recognition | Planned |
+| 3 | Automatic movement recognition | ✅ Done |
 | 4 | Follow a single athlete when several people are in view | Planned |
 | 5 | Workout metrics: time between reps, pace, breaks, short written analysis | Planned |
 | 6 | Full WOD mode: define a WOD, and the app tracks movements, reps, rounds and time | Planned |

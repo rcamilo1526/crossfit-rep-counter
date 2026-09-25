@@ -4,6 +4,8 @@ import { createDetector, type Detector } from './core/poseDetector';
 import { OneEuroFilter } from './core/oneEuro';
 import { RepCounter, type RepEvent } from './core/repCounter';
 import { EXERCISES, getExercise, type ExerciseDef } from './core/exercises';
+import type { Point3 } from './core/landmarks';
+import { AutoDetector, type Track } from './core/autoDetect';
 import { WorkoutClock, type ClockEvent, type ClockMode } from './core/workoutClock';
 import { beep, setVoiceEnabled, speak } from './ui/audio';
 import { formatTime } from './ui/format';
@@ -47,10 +49,16 @@ const dbg = {
 
 const EXERCISE_KEY = 'rep-counter:exercise';
 
-let exercise: ExerciseDef = getExercise(loadSetting(EXERCISE_KEY));
+const AUTO_ID = 'auto';
+
+const savedExercise = loadSetting(EXERCISE_KEY);
+let exercise: ExerciseDef = getExercise(savedExercise);
 let counter = new RepCounter(exercise.config);
-const angleFilter = new OneEuroFilter(1.0, 0.01);
+let angleFilter = new OneEuroFilter(1.0, 0.01);
 const clock = new WorkoutClock();
+const autoDetector = new AutoDetector();
+/** Auto mode: detect the movement first, then count it. */
+let autoMode = false;
 
 let detector: Detector | null = null;
 let stream: MediaStream | null = null;
@@ -142,6 +150,17 @@ function processFrame(now: number): void {
 
   drawSkeleton(image);
 
+  if (autoMode && !autoDetector.locked) {
+    detectMovement(image, world, now);
+  } else {
+    countMovement(image, world, now);
+  }
+
+  renderPhase();
+  dbg.ms.textContent = `${inferMsAvg.toFixed(1)} ms`;
+}
+
+function countMovement(image: Point3[] | undefined, world: Point3[] | undefined, now: number): void {
   const m = image && world ? exercise.measure(image, world) : { ok: false as const, hint: 'No person detected' };
   if (!m.ok) {
     showHint(m.hint);
@@ -156,9 +175,37 @@ function processFrame(now: number): void {
     dbg.angle.textContent = `${angle.toFixed(0)}°`;
     dbg.side.textContent = m.side;
   }
+}
 
-  renderPhase();
-  dbg.ms.textContent = `${inferMsAvg.toFixed(1)} ms`;
+function detectMovement(image: Point3[] | undefined, world: Point3[] | undefined, now: number): void {
+  if (!image || !world) {
+    showHint('No person detected');
+    return;
+  }
+  const leader = autoDetector.leader(now);
+  showHint(leader ? `Looks like: ${leader.def.name} (${leader.reps}/${autoDetector.repsToLock})` : `Detecting… do ${autoDetector.repsToLock} reps`);
+  dbg.angle.textContent = '—';
+  dbg.side.textContent = '—';
+  const locked = autoDetector.update(image, world, now);
+  if (locked) adoptDetected(locked, now);
+}
+
+/** Switch to the detected movement, keeping its counter, and credit the reps done while detecting. */
+function adoptDetected(track: Track, now: number): void {
+  exercise = track.def;
+  counter = track.counter;
+  angleFilter = track.filter;
+  showHint(null);
+  renderPicker();
+  const goAt = clock.isTimed ? clock.startedAt : null;
+  let finished: ClockEvent | null = null;
+  for (const t of autoDetector.lockedReps(now)) {
+    if (goAt !== null && t < goAt) continue;
+    finished = clock.addRep(t, exercise.id).finished ?? finished;
+  }
+  renderCount();
+  speak(`${exercise.name}. ${clock.reps.length}`);
+  if (finished) handleClockEvent(finished);
 }
 
 function trackFps(now: number): void {
@@ -240,6 +287,10 @@ function readClockMode(): ClockMode {
 }
 
 function resetAll(): void {
+  if (autoMode) {
+    autoDetector.reset();
+    renderPicker();
+  }
   counter.reset();
   angleFilter.reset();
   clock.setMode(readClockMode());
@@ -285,6 +336,11 @@ function renderCount(): void {
 }
 
 function renderPhase(): void {
+  if (autoMode && !autoDetector.locked) {
+    phaseEl.textContent = 'DETECTING…';
+    phaseEl.className = 'phase';
+    return;
+  }
   const labels = { waiting: exercise.startLabel, up: 'UP', down: 'DOWN' };
   phaseEl.textContent = labels[counter.phase];
   phaseEl.className = `phase ${counter.phase}`;
@@ -354,35 +410,50 @@ workoutBtn.addEventListener('click', async () => {
 
 // ---------- Exercise picker ----------
 
-function selectExercise(next: ExerciseDef): void {
-  exercise = next;
-  counter = new RepCounter(exercise.config);
-  angleFilter.reset();
-  saveSetting(EXERCISE_KEY, exercise.id);
-  for (const btn of picker.querySelectorAll('button')) {
-    btn.setAttribute('aria-checked', String(btn.dataset.id === exercise.id));
+function selectExercise(next: ExerciseDef | typeof AUTO_ID): void {
+  autoMode = next === AUTO_ID;
+  if (next !== AUTO_ID) {
+    exercise = next;
+    counter = new RepCounter(exercise.config);
+    angleFilter = new OneEuroFilter(1.0, 0.01);
   }
-  setupHintEl.textContent = exercise.setupHint;
-  dbg.metricLabel.textContent = exercise.metricLabel;
+  autoDetector.reset();
+  saveSetting(EXERCISE_KEY, autoMode ? AUTO_ID : exercise.id);
+  renderPicker();
   // Mid-workout switches keep the log; otherwise start fresh.
   if (clock.status !== 'running' && clock.status !== 'countdown') resetAll();
   renderPhase();
 }
 
-for (const ex of EXERCISES) {
+function renderPicker(): void {
+  const detected = autoMode && autoDetector.locked ? exercise : null;
+  for (const btn of picker.querySelectorAll('button')) {
+    const isAuto = btn.dataset.id === AUTO_ID;
+    btn.setAttribute('aria-checked', String(autoMode ? isAuto : btn.dataset.id === exercise.id));
+    if (isAuto) btn.textContent = detected ? `Auto: ${detected.name}` : 'Auto detect';
+  }
+  setupHintEl.textContent = autoMode && !detected
+    ? 'Auto detect: start moving and the app recognises the movement after 2 reps. Keep your whole body in frame.'
+    : exercise.setupHint;
+  dbg.metricLabel.textContent = autoMode && !detected ? 'Metric' : exercise.metricLabel;
+}
+
+for (const ex of [AUTO_ID, ...EXERCISES] as const) {
+  const id = ex === AUTO_ID ? AUTO_ID : ex.id;
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.role = 'radio';
-  btn.dataset.id = ex.id;
-  btn.textContent = ex.name;
+  btn.dataset.id = id;
+  btn.textContent = ex === AUTO_ID ? 'Auto detect' : ex.name;
+  if (ex === AUTO_ID) btn.classList.add('auto');
   btn.addEventListener('click', () => {
-    if (ex.id === exercise.id) return;
+    if (ex === AUTO_ID ? autoMode : !autoMode && ex.id === exercise.id) return;
     selectExercise(ex);
-    if (startScreen.hidden) speak(ex.name);
+    if (startScreen.hidden) speak(ex === AUTO_ID ? 'Auto detect' : ex.name);
   });
   picker.append(btn);
 }
-selectExercise(exercise);
+selectExercise(savedExercise === AUTO_ID ? AUTO_ID : exercise);
 
 // Browser storage can be unavailable (private mode, blocked site data); the app works without it.
 function loadSetting(key: string): string | null {

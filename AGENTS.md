@@ -32,6 +32,7 @@ src/
     body.ts               shared body measures: torso tilt, arm raise, hip angle, horizontal distance, isAbove
     oneEuro.ts            One Euro smoothing filter
     repCounter.ts         generic hysteresis rep state machine (waiting → up → down → up = rep)
+    autoDetect.ts         AutoDetector: shadow counters for every movement, locks after 2 reps (priority = most specific)
     workoutClock.ts       workout timing (free / AMRAP / For Time), 3-2-1 countdown, rep + no-rep log
     exercises/
       types.ts            ExerciseDef + Measurement ({ ok, value, side } | { ok: false, hint })
@@ -56,7 +57,7 @@ docs/PLAN.md              full implementation roadmap
 1. Create `src/core/exercises/<exercise>.ts` exporting an `ExerciseDef`: name, setup hint, thresholds (`config`) and `measure()`. Use `squat.ts` or `pushup.ts` as the template.
    - `measure()` returns `{ ok: false, hint }` when the metric can't be trusted, because joints aren't visible or the body is in the wrong position. The counter then holds its state and the hint is shown on screen.
    - Return `ok: false` for a wrong position, like push-up's torso-tilt check or pull-up's "hang from the bar", when unrelated movement could otherwise look like reps.
-2. Register it in `src/core/exercises/index.ts`. The picker button is generated automatically, and no `main.ts` change is needed.
+2. Register it in `src/core/exercises/index.ts`. The picker button is generated automatically, and no `main.ts` change is needed. Also add its id to `DEFAULT_PRIORITY` in `src/core/autoDetect.ts`, placing movements that contain others (the way a thruster contains a squat) earlier.
 3. Use **gates** for conditions a single metric can't express. `measure()` can return `bottomOk` (the bottom only counts while this holds, e.g. chin over bar) and `topOk` (the rep is only counted at the top while this holds, e.g. arms overhead; set `config.topReason` for the no-rep message).
 4. `RepCounter` assumes the metric is **high at the top/lockout and low at the bottom**. For movements where that's inverted, negate or transform the metric rather than changing the engine, or extend the engine and add tests for it.
 5. Add tests in `tests/` for `measure()` (synthetic landmarks) and for the counter with the new config: clean reps, partial reps, jitter near thresholds, missing frames.

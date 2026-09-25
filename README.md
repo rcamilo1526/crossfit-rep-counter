@@ -1,6 +1,6 @@
 # Rep Counter
 
-A real-time CrossFit rep counter that runs in the browser. Pick a movement, then point the camera at yourself. Optionally run it as a timed workout (AMRAP or For Time) with a 3-2-1 countdown.
+A real-time CrossFit rep counter that runs in the browser. Pick a movement, then point the camera at yourself. Or choose **Auto detect**, which recognises the movement after 2 reps. Optionally run it as a timed workout (AMRAP or For Time) with a 3-2-1 countdown.
 
 | Movement | Tracks | Rep = |
 |---|---|---|
