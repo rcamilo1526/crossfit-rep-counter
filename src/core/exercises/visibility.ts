@@ -20,3 +20,8 @@ export function pickSide<T extends Record<string, number>>(
   const best = l >= r ? { side: 'left' as const, joints: left, score: l } : { side: 'right' as const, joints: right, score: r };
   return best.score >= MIN_VISIBILITY ? { side: best.side, joints: best.joints } : null;
 }
+
+/** True when every listed landmark is visible enough. */
+export function allVisible(image: Point3[], indices: number[]): boolean {
+  return indices.every((i) => vis(image[i]) >= MIN_VISIBILITY);
+}

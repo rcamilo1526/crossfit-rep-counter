@@ -3,8 +3,8 @@
 Guidance for AI coding agents (and humans) working on this repo.
 
 ## What this is
-A browser-only, real-time CrossFit rep counter. It currently supports **air squats** and **push-ups**, chosen with a picker in the UI.
-The camera feeds MediaPipe Pose Landmarker (lite). Each exercise turns the landmarks into one joint angle (knee for squats, elbow for push-ups). That angle goes through a One Euro filter and then a hysteresis state machine that counts reps.
+A browser-only, real-time CrossFit rep counter. It supports nine movements (squat, push-up, sit-up, pull-up, lunge, jumping jack, KB swing, wall ball/thruster, burpee), chosen with a picker in the UI.
+The camera feeds MediaPipe Pose Landmarker (lite). Each exercise turns the landmarks into one metric, usually a joint angle, plus optional per-frame gates. That angle goes through a One Euro filter and then a hysteresis state machine that counts reps.
 No backend: all inference runs on-device (WASM + WebGL GPU delegate, with CPU fallback).
 Roadmap: [`docs/PLAN.md`](docs/PLAN.md).
 
@@ -29,14 +29,15 @@ src/
     poseDetector.ts       creates PoseLandmarker (GPU → CPU fallback), loads model from public/
     landmarks.ts          MediaPipe landmark indices + Point3 type
     angles.ts             angleDeg(a, b, c): angle at b, in degrees
+    body.ts               shared body measures: torso tilt, arm raise, hip angle, horizontal distance, isAbove
     oneEuro.ts            One Euro smoothing filter
     repCounter.ts         generic hysteresis rep state machine (waiting → up → down → up = rep)
     workoutClock.ts       workout timing (free / AMRAP / For Time), 3-2-1 countdown, rep + no-rep log
     exercises/
       types.ts            ExerciseDef + Measurement ({ ok, value, side } | { ok: false, hint })
       visibility.ts       pickSide(): choose the body side the camera sees best
-      squat.ts            knee angle (hip-knee-ankle)
-      pushup.ts           elbow angle (shoulder-elbow-wrist), gated on a horizontal torso
+      squat.ts, pushup.ts, situp.ts, pullup.ts, lunge.ts,
+      jumpingJack.ts, kbSwing.ts, wallBall.ts, burpee.ts   one ExerciseDef per movement
       index.ts            EXERCISES registry (order = picker order) + getExercise(id)
 tests/                    Vitest unit tests (synthetic angle sequences, no camera needed)
 public/models/            pose_landmarker_lite.task (committed)
@@ -54,11 +55,12 @@ docs/PLAN.md              full implementation roadmap
 ## Adding a new exercise
 1. Create `src/core/exercises/<exercise>.ts` exporting an `ExerciseDef`: name, setup hint, thresholds (`config`) and `measure()`. Use `squat.ts` or `pushup.ts` as the template.
    - `measure()` returns `{ ok: false, hint }` when the metric can't be trusted, because joints aren't visible or the body is in the wrong position. The counter then holds its state and the hint is shown on screen.
-   - Add a position gate, like push-up's torso-tilt check, when unrelated movement could otherwise look like reps.
+   - Return `ok: false` for a wrong position, like push-up's torso-tilt check or pull-up's "hang from the bar", when unrelated movement could otherwise look like reps.
 2. Register it in `src/core/exercises/index.ts`. The picker button is generated automatically, and no `main.ts` change is needed.
-3. `RepCounter` assumes the metric is **high at the top/lockout and low at the bottom**. For movements where that's inverted, negate or transform the metric rather than changing the engine, or extend the engine and add tests for it.
-4. Add tests in `tests/` for `measure()` (synthetic landmarks) and for the counter with the new config: clean reps, partial reps, jitter near thresholds, missing frames.
-5. Starting thresholds per movement are listed in `docs/PLAN.md` §6. Tune them live with the metric readout in the debug panel.
+3. Use **gates** for conditions a single metric can't express. `measure()` can return `bottomOk` (the bottom only counts while this holds, e.g. chin over bar) and `topOk` (the rep is only counted at the top while this holds, e.g. arms overhead; set `config.topReason` for the no-rep message).
+4. `RepCounter` assumes the metric is **high at the top/lockout and low at the bottom**. For movements where that's inverted, negate or transform the metric rather than changing the engine, or extend the engine and add tests for it.
+5. Add tests in `tests/` for `measure()` (synthetic landmarks) and for the counter with the new config: clean reps, partial reps, jitter near thresholds, missing frames.
+6. Starting thresholds per movement are listed in `docs/PLAN.md` §6. Tune them live with the metric readout in the debug panel.
 
 ## Performance constraints
 - Camera stays at 640×480. The model downsamples to about 256² internally.

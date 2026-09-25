@@ -152,7 +152,7 @@ function processFrame(now: number): void {
   } else {
     showHint(null);
     const angle = angleFilter.filter(m.value, now);
-    handleRepEvent(counter.update(angle, now), now);
+    handleRepEvent(counter.update(angle, now, m), now);
     dbg.angle.textContent = `${angle.toFixed(0)}°`;
     dbg.side.textContent = m.side;
   }

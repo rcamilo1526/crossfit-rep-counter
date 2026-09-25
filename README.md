@@ -1,11 +1,18 @@
 # Rep Counter
 
-A real-time CrossFit rep counter that runs in the browser. Pick a movement, then point the camera at yourself:
+A real-time CrossFit rep counter that runs in the browser. Pick a movement, then point the camera at yourself. Optionally run it as a timed workout (AMRAP or For Time) with a 3-2-1 countdown.
 
 | Movement | Tracks | Rep = |
 |---|---|---|
 | Air squat | knee angle | standing (> 160°) → below about parallel (< 100°) → standing |
 | Push-up | elbow angle | lockout (> 155°) → chest down (< 90°) → lockout, counted only while your body is horizontal |
+| Sit-up | hip angle | lying back → sitting up (< 70°) → shoulders back on the floor |
+| Pull-up | elbow angle | dead hang → chin over the bar → dead hang |
+| Lunge | knee angle | standing → split-stance bottom (< 100°) → standing, each leg counts |
+| Jumping jack | arm raise | arms down → arms overhead with feet apart → arms down |
+| KB swing (American) | arm raise | hinge → bell overhead → back into the hinge |
+| Wall ball / Thruster | knee angle | squat below parallel → stand with arms overhead |
+| Burpee | torso tilt | chest to the floor → stand up, jump and clap overhead |
 
 It uses MediaPipe Pose Landmarker (lite, GPU) to find your body. Everything runs on your device, and no video leaves the browser.
 

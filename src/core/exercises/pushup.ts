@@ -1,20 +1,12 @@
 import { angleDeg } from '../angles';
-import { LM, type Point3 } from '../landmarks';
+import { LM } from '../landmarks';
+import { torsoTiltDeg } from '../body';
 import type { ExerciseDef } from './types';
 import { pickSide } from './visibility';
 
+// Gates push-up counting so arm movements while standing don't count as reps.
 /** Max torso tilt from horizontal (degrees) to count as being in push-up position. */
 const MAX_TORSO_TILT = 45;
-
-/**
- * Torso tilt from horizontal using world landmarks (y is vertical, x/z horizontal).
- * Gates push-up counting so arm movements while standing don't count as reps.
- */
-export function torsoTiltDeg(shoulder: Point3, hip: Point3): number {
-  const dy = Math.abs(shoulder.y - hip.y);
-  const dxz = Math.hypot(shoulder.x - hip.x, shoulder.z - hip.z);
-  return (Math.atan2(dy, dxz) * 180) / Math.PI;
-}
 
 // Metric: elbow angle (shoulder-elbow-wrist). ~170° at lockout, < 90° with chest near the floor.
 export const pushup: ExerciseDef = {
@@ -47,3 +39,5 @@ export const pushup: ExerciseDef = {
     return { ok: true, value, side: arm.side };
   },
 };
+
+export { torsoTiltDeg };

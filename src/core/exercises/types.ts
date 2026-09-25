@@ -1,10 +1,10 @@
 import type { Point3 } from '../landmarks';
 import type { RepCounterConfig } from '../repCounter';
 
-export type Side = 'left' | 'right';
+export type Side = 'left' | 'right' | 'both';
 
 export type Measurement =
-  | { ok: true; value: number; side: Side }
+  | { ok: true; value: number; side: Side; bottomOk?: boolean; topOk?: boolean }
   | { ok: false; hint: string };
 
 export interface ExerciseDef {
