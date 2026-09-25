@@ -7,14 +7,14 @@ export interface Detector {
   delegate: 'GPU' | 'CPU';
 }
 
-export async function createDetector(): Promise<Detector> {
+export async function createDetector(numPoses = 1): Promise<Detector> {
   const fileset = await FilesetResolver.forVisionTasks(`${BASE}wasm`);
   for (const delegate of ['GPU', 'CPU'] as const) {
     try {
       const landmarker = await PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: `${BASE}models/pose_landmarker_lite.task`, delegate },
         runningMode: 'VIDEO',
-        numPoses: 1,
+        numPoses,
       });
       return { landmarker, delegate };
     } catch (err) {

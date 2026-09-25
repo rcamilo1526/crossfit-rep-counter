@@ -26,6 +26,7 @@ It uses MediaPipe Pose Landmarker (lite, GPU) to find your body. Everything runs
 ## Tips
 - **Squats:** camera 2–3 m away at hip height, to your side or at 45°. Stand tall first. Half squats show "Go deeper" and don't count.
 - **Push-ups:** camera on the floor about 2 m away, pointing at your side. Start in the top plank. Shallow reps show "Chest lower".
+- **Busy gym?** Turn on *Several people in view*. The app follows the closest person, and you can tap someone on the video to follow them instead.
 - Tune thresholds in `src/core/exercises/<movement>.ts` (`config`), using the live angle in the side panel as a guide.
 
 See [`docs/PLAN.md`](docs/PLAN.md) for the full roadmap, and [`AGENTS.md`](AGENTS.md) for contributor/agent notes.

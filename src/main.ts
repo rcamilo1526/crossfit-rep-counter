@@ -6,6 +6,8 @@ import { RepCounter, type RepEvent } from './core/repCounter';
 import { EXERCISES, getExercise, type ExerciseDef } from './core/exercises';
 import type { Point3 } from './core/landmarks';
 import { AutoDetector, type Track } from './core/autoDetect';
+import { SubjectTracker } from './core/subjectTracker';
+import { clientToVideo } from './ui/coords';
 import { WorkoutClock, type ClockEvent, type ClockMode } from './core/workoutClock';
 import { beep, setVoiceEnabled, speak } from './ui/audio';
 import { formatTime } from './ui/format';
@@ -30,6 +32,7 @@ const clockEl = $('clock');
 const feedbackEl = $('feedback');
 const voiceToggle = $<HTMLInputElement>('voice-toggle');
 const skeletonToggle = $<HTMLInputElement>('skeleton-toggle');
+const multiToggle = $<HTMLInputElement>('multi-toggle');
 const picker = $('exercise-picker');
 const setupHintEl = $('setup-hint');
 const modeSelect = $<HTMLSelectElement>('mode-select');
@@ -48,6 +51,8 @@ const dbg = {
 };
 
 const EXERCISE_KEY = 'rep-counter:exercise';
+const MULTI_KEY = 'rep-counter:multi';
+const MULTI_MAX_POSES = 4;
 
 const AUTO_ID = 'auto';
 
@@ -59,6 +64,8 @@ const clock = new WorkoutClock();
 const autoDetector = new AutoDetector();
 /** Auto mode: detect the movement first, then count it. */
 let autoMode = false;
+const tracker = new SubjectTracker();
+multiToggle.checked = loadSetting(MULTI_KEY) === '1';
 
 let detector: Detector | null = null;
 let stream: MediaStream | null = null;
@@ -69,6 +76,7 @@ let lastTimestamp = 0;
 let fpsWindow: number[] = [];
 let inferMsAvg = 0;
 let feedbackTimer = 0;
+let noPoseHint = 'No person detected';
 
 // ---------- Camera + model ----------
 
@@ -94,7 +102,7 @@ async function ensureStarted(): Promise<boolean> {
     statusEl.textContent = 'Starting camera…';
     await startCamera();
     statusEl.textContent = 'Loading pose model…';
-    detector ??= await createDetector();
+    detector ??= await createDetector(multiToggle.checked ? MULTI_MAX_POSES : 1);
     dbg.backend.textContent = detector.delegate;
     startScreen.hidden = true;
     if (!loopRunning) {
@@ -145,10 +153,13 @@ function processFrame(now: number): void {
   inferMsAvg = inferMsAvg ? inferMsAvg * 0.9 + inferMs * 0.1 : inferMs;
   trackFps(now);
 
-  const image = result.landmarks[0];
-  const world = result.worldLandmarks[0];
+  // With several people in view, follow one athlete; otherwise there's only one pose.
+  const idx = result.landmarks.length > 1 || multiToggle.checked ? tracker.select(result.landmarks) : 0;
+  const image = idx === null ? undefined : result.landmarks[idx];
+  const world = idx === null ? undefined : result.worldLandmarks[idx];
 
-  drawSkeleton(image);
+  drawSkeletons(result.landmarks, idx);
+  noPoseHint = result.landmarks.length ? 'Lost the athlete: tap them to follow' : 'No person detected';
 
   if (autoMode && !autoDetector.locked) {
     detectMovement(image, world, now);
@@ -161,7 +172,7 @@ function processFrame(now: number): void {
 }
 
 function countMovement(image: Point3[] | undefined, world: Point3[] | undefined, now: number): void {
-  const m = image && world ? exercise.measure(image, world) : { ok: false as const, hint: 'No person detected' };
+  const m = image && world ? exercise.measure(image, world) : { ok: false as const, hint: noPoseHint };
   if (!m.ok) {
     showHint(m.hint);
     counter.update(null, now);
@@ -179,7 +190,7 @@ function countMovement(image: Point3[] | undefined, world: Point3[] | undefined,
 
 function detectMovement(image: Point3[] | undefined, world: Point3[] | undefined, now: number): void {
   if (!image || !world) {
-    showHint('No person detected');
+    showHint(noPoseHint);
     return;
   }
   const leader = autoDetector.leader(now);
@@ -304,14 +315,23 @@ function resetAll(): void {
 
 // ---------- Rendering ----------
 
-function drawSkeleton(landmarks: { x: number; y: number; visibility?: number }[] | undefined): void {
+function drawSkeletons(poses: Point3[][], trackedIdx: number | null): void {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!landmarks || !skeletonToggle.checked) return;
+  if (!skeletonToggle.checked) return;
+  poses.forEach((lm, i) => {
+    if (i !== trackedIdx) drawSkeleton(lm, 'rgba(160, 170, 185, 0.6)', 2, false);
+  });
+  if (trackedIdx !== null && poses[trackedIdx]) {
+    drawSkeleton(poses[trackedIdx], counter.phase === 'down' ? '#ffb020' : '#3ddc84', 4, true);
+  }
+}
+
+function drawSkeleton(landmarks: Point3[], color: string, lineWidth: number, joints: boolean): void {
   const w = canvas.width;
   const h = canvas.height;
 
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = counter.phase === 'down' ? '#ffb020' : '#3ddc84';
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = color;
   ctx.beginPath();
   for (const { start, end } of PoseLandmarker.POSE_CONNECTIONS) {
     const a = landmarks[start];
@@ -321,6 +341,7 @@ function drawSkeleton(landmarks: { x: number; y: number; visibility?: number }[]
     ctx.lineTo(b.x * w, b.y * h);
   }
   ctx.stroke();
+  if (!joints) return;
 
   ctx.fillStyle = '#ffffff';
   for (const p of landmarks) {
@@ -391,6 +412,23 @@ $('flip-btn').addEventListener('click', async () => {
 });
 
 voiceToggle.addEventListener('change', () => setVoiceEnabled(voiceToggle.checked));
+
+multiToggle.addEventListener('change', async () => {
+  saveSetting(MULTI_KEY, multiToggle.checked ? '1' : '0');
+  tracker.reset();
+  await detector?.landmarker.setOptions({ numPoses: multiToggle.checked ? MULTI_MAX_POSES : 1 });
+  showFeedback(multiToggle.checked ? 'Tap the athlete to follow' : 'Single person mode', 3000);
+});
+
+// Tap a person on the video to follow them.
+stage.addEventListener('click', (e) => {
+  if (!stream || !multiToggle.checked) return;
+  const p = clientToVideo(e.clientX, e.clientY, canvas.getBoundingClientRect(), video.videoWidth, video.videoHeight, stage.classList.contains('mirrored'));
+  if (!p) return;
+  tracker.pickAt(p.x, p.y);
+  angleFilter.reset();
+  showFeedback('Following this athlete', 1500);
+});
 
 modeSelect.addEventListener('change', resetAll);
 minutesInput.addEventListener('change', resetAll);
