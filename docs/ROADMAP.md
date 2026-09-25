@@ -5,7 +5,7 @@ order they get implemented, because each one builds on the previous. Each featur
 
 | # | Feature | Status |
 |---|---|---|
-| 1 | Workout timer: 3-2-1 countdown, AMRAP (reps in N minutes), For Time (N reps as fast as possible) | Planned |
+| 1 | Workout timer: 3-2-1 countdown, AMRAP (reps in N minutes), For Time (N reps as fast as possible) | ✅ Done |
 | 2 | More CrossFit movements (sit-up, jumping jack, lunge, KB swing, wall ball/thruster, pull-up, burpee) | Planned |
 | 3 | Automatic movement recognition | Planned |
 | 4 | Follow a single athlete when several people are in view | Planned |

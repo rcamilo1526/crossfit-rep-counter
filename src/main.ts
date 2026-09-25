@@ -4,9 +4,13 @@ import { createDetector, type Detector } from './core/poseDetector';
 import { OneEuroFilter } from './core/oneEuro';
 import { RepCounter, type RepEvent } from './core/repCounter';
 import { EXERCISES, getExercise, type ExerciseDef } from './core/exercises';
+import { WorkoutClock, type ClockEvent, type ClockMode } from './core/workoutClock';
+import { beep, setVoiceEnabled, speak } from './ui/audio';
+import { formatTime } from './ui/format';
 
 const TARGET_INFERENCE_FPS = 20;
 const MIN_FRAME_GAP_MS = 1000 / TARGET_INFERENCE_FPS;
+const CLOCK_TICK_MS = 100;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const video = $<HTMLVideoElement>('video');
@@ -14,15 +18,24 @@ const canvas = $<HTMLCanvasElement>('overlay');
 const ctx = canvas.getContext('2d')!;
 const stage = $('stage');
 const startScreen = $('start-screen');
+const startBtn = $<HTMLButtonElement>('start-btn');
 const statusEl = $('status');
 const hintEl = $('hint');
+const countdownEl = $('countdown');
 const countEl = $('count');
 const phaseEl = $('phase');
+const clockEl = $('clock');
 const feedbackEl = $('feedback');
 const voiceToggle = $<HTMLInputElement>('voice-toggle');
 const skeletonToggle = $<HTMLInputElement>('skeleton-toggle');
 const picker = $('exercise-picker');
 const setupHintEl = $('setup-hint');
+const modeSelect = $<HTMLSelectElement>('mode-select');
+const minutesField = $('minutes-field');
+const minutesInput = $<HTMLInputElement>('minutes-input');
+const targetField = $('target-field');
+const targetInput = $<HTMLInputElement>('target-input');
+const workoutBtn = $<HTMLButtonElement>('workout-btn');
 const dbg = {
   metricLabel: $('dbg-metric-label'),
   angle: $('dbg-angle'),
@@ -37,17 +50,19 @@ const EXERCISE_KEY = 'rep-counter:exercise';
 let exercise: ExerciseDef = getExercise(loadSetting(EXERCISE_KEY));
 let counter = new RepCounter(exercise.config);
 const angleFilter = new OneEuroFilter(1.0, 0.01);
+const clock = new WorkoutClock();
 
 let detector: Detector | null = null;
 let stream: MediaStream | null = null;
 let facingMode: 'user' | 'environment' = 'user';
+let loopRunning = false;
 let lastInferenceAt = 0;
 let lastTimestamp = 0;
 let fpsWindow: number[] = [];
 let inferMsAvg = 0;
 let feedbackTimer = 0;
 
-// ---------- Camera ----------
+// ---------- Camera + model ----------
 
 async function startCamera(): Promise<void> {
   stream?.getTracks().forEach((t) => t.stop());
@@ -62,7 +77,37 @@ async function startCamera(): Promise<void> {
   stage.classList.toggle('mirrored', facingMode === 'user');
 }
 
-// ---------- Main loop ----------
+/** Starts camera + model once. Returns false if it failed (error shown on the start screen). */
+async function ensureStarted(): Promise<boolean> {
+  if (detector && stream) return true;
+  startBtn.disabled = true;
+  statusEl.className = 'status';
+  try {
+    statusEl.textContent = 'Starting camera…';
+    await startCamera();
+    statusEl.textContent = 'Loading pose model…';
+    detector ??= await createDetector();
+    dbg.backend.textContent = detector.delegate;
+    startScreen.hidden = true;
+    if (!loopRunning) {
+      loopRunning = true;
+      scheduleNextFrame();
+    }
+    return true;
+  } catch (err) {
+    console.error(err);
+    startScreen.hidden = false;
+    statusEl.className = 'status error';
+    statusEl.textContent =
+      err instanceof DOMException && err.name === 'NotAllowedError'
+        ? 'Camera permission denied. Allow camera access and try again.'
+        : `Could not start: ${(err as Error).message}`;
+    startBtn.disabled = false;
+    return false;
+  }
+}
+
+// ---------- Pose loop ----------
 
 function scheduleNextFrame(): void {
   if ('requestVideoFrameCallback' in video) {
@@ -107,7 +152,7 @@ function processFrame(now: number): void {
   } else {
     showHint(null);
     const angle = angleFilter.filter(m.value, now);
-    handleEvent(counter.update(angle, now));
+    handleRepEvent(counter.update(angle, now), now);
     dbg.angle.textContent = `${angle.toFixed(0)}°`;
     dbg.side.textContent = m.side;
   }
@@ -120,6 +165,90 @@ function trackFps(now: number): void {
   fpsWindow.push(now);
   while (fpsWindow.length && now - fpsWindow[0] > 1000) fpsWindow.shift();
   dbg.fps.textContent = String(fpsWindow.length);
+}
+
+// ---------- Reps + clock ----------
+
+function handleRepEvent(event: RepEvent | null, now: number): void {
+  if (!event) return;
+  if (event.type === 'no-rep') {
+    if (!clock.acceptsReps) return;
+    clock.addNoRep(now, exercise.id, event.reason);
+    showFeedback(event.reason);
+    speak('No rep');
+    return;
+  }
+  const { accepted, finished } = clock.addRep(now, exercise.id);
+  if (!accepted) return;
+  renderCount();
+  countEl.classList.add('flash');
+  setTimeout(() => countEl.classList.remove('flash'), 250);
+  if (finished) handleClockEvent(finished);
+  else speak(String(clock.reps.length));
+}
+
+function handleClockEvent(event: ClockEvent): void {
+  switch (event.type) {
+    case 'countdown':
+      countdownEl.hidden = false;
+      countdownEl.textContent = String(event.secondsLeft);
+      beep(660);
+      speak(String(event.secondsLeft));
+      break;
+    case 'go':
+      countdownEl.textContent = 'GO';
+      setTimeout(() => (countdownEl.hidden = true), 600);
+      beep(1100, 350);
+      speak('Go!');
+      break;
+    case 'finished': {
+      countdownEl.hidden = true;
+      beep(440, 600);
+      const reps = clock.reps.length;
+      const time = formatTime(clock.elapsedMs(performance.now()));
+      const msg =
+        event.reason === 'target'
+          ? `Done! ${reps} reps in ${time}`
+          : event.reason === 'stopped'
+            ? `Stopped. ${reps} reps in ${time}`
+            : `Time! ${reps} reps`;
+      showFeedback(msg, 6000);
+      speak(msg);
+      break;
+    }
+  }
+  renderWorkoutControls();
+}
+
+setInterval(() => {
+  const now = performance.now();
+  for (const e of clock.tick(now)) handleClockEvent(e);
+  renderClock(now);
+}, CLOCK_TICK_MS);
+
+function readClockMode(): ClockMode {
+  const minutes = Math.max(0.25, Number(minutesInput.value) || 1);
+  const target = Math.max(1, Math.round(Number(targetInput.value) || 1));
+  switch (modeSelect.value) {
+    case 'amrap':
+      return { kind: 'amrap', durationMs: minutes * 60_000 };
+    case 'forTime':
+      return { kind: 'forTime', targetReps: target };
+    default:
+      return { kind: 'free' };
+  }
+}
+
+function resetAll(): void {
+  counter.reset();
+  angleFilter.reset();
+  clock.setMode(readClockMode());
+  countdownEl.hidden = true;
+  feedbackEl.textContent = '';
+  renderCount();
+  renderPhase();
+  renderWorkoutControls();
+  renderClock(performance.now());
 }
 
 // ---------- Rendering ----------
@@ -151,10 +280,34 @@ function drawSkeleton(landmarks: { x: number; y: number; visibility?: number }[]
   }
 }
 
+function renderCount(): void {
+  countEl.textContent = String(clock.reps.length);
+}
+
 function renderPhase(): void {
   const labels = { waiting: exercise.startLabel, up: 'UP', down: 'DOWN' };
   phaseEl.textContent = labels[counter.phase];
   phaseEl.className = `phase ${counter.phase}`;
+}
+
+function renderClock(now: number): void {
+  clockEl.hidden = !clock.isTimed;
+  if (!clock.isTimed) return;
+  clockEl.textContent = formatTime(clock.displayMs(now));
+  clockEl.className = `clock ${clock.status}`;
+}
+
+function renderWorkoutControls(): void {
+  const mode = modeSelect.value;
+  minutesField.hidden = mode !== 'amrap';
+  targetField.hidden = mode !== 'forTime';
+  workoutBtn.hidden = mode === 'free';
+  const active = clock.status === 'countdown' || clock.status === 'running';
+  workoutBtn.textContent = active ? 'Stop' : clock.status === 'finished' ? 'Start again' : 'Start workout';
+  workoutBtn.classList.toggle('stop', active);
+  modeSelect.disabled = active;
+  minutesInput.disabled = active;
+  targetInput.disabled = active;
 }
 
 function showHint(text: string | null): void {
@@ -162,81 +315,58 @@ function showHint(text: string | null): void {
   if (text) hintEl.textContent = text;
 }
 
-function showFeedback(text: string): void {
+function showFeedback(text: string, ms = 1500): void {
   feedbackEl.textContent = text;
   clearTimeout(feedbackTimer);
-  feedbackTimer = window.setTimeout(() => (feedbackEl.textContent = ''), 1500);
-}
-
-function handleEvent(event: RepEvent | null): void {
-  if (!event) return;
-  if (event.type === 'rep') {
-    countEl.textContent = String(event.count);
-    countEl.classList.add('flash');
-    setTimeout(() => countEl.classList.remove('flash'), 250);
-    speak(String(event.count));
-  } else {
-    showFeedback(event.reason);
-    speak('No rep');
-  }
-}
-
-function speak(text: string): void {
-  if (!voiceToggle.checked || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.rate = 1.2;
-  speechSynthesis.speak(u);
+  feedbackTimer = window.setTimeout(() => (feedbackEl.textContent = ''), ms);
 }
 
 // ---------- Wiring ----------
 
-$('start-btn').addEventListener('click', async () => {
-  const btn = $<HTMLButtonElement>('start-btn');
-  btn.disabled = true;
-  statusEl.className = 'status';
-  try {
-    statusEl.textContent = 'Starting camera…';
-    await startCamera();
-    statusEl.textContent = 'Loading pose model…';
-    detector ??= await createDetector();
-    dbg.backend.textContent = detector.delegate;
-    startScreen.hidden = true;
-    speak('Ready');
-    scheduleNextFrame();
-  } catch (err) {
-    console.error(err);
-    statusEl.className = 'status error';
-    statusEl.textContent =
-      err instanceof DOMException && err.name === 'NotAllowedError'
-        ? 'Camera permission denied. Allow camera access and try again.'
-        : `Could not start: ${(err as Error).message}`;
-    btn.disabled = false;
-  }
+startBtn.addEventListener('click', async () => {
+  if (await ensureStarted()) speak('Ready');
 });
 
-function resetCount(): void {
-  counter.reset();
-  angleFilter.reset();
-  countEl.textContent = '0';
-  feedbackEl.textContent = '';
-  renderPhase();
-}
+$('reset-btn').addEventListener('click', resetAll);
 
-$('reset-btn').addEventListener('click', resetCount);
+$('flip-btn').addEventListener('click', async () => {
+  facingMode = facingMode === 'user' ? 'environment' : 'user';
+  if (stream) await startCamera();
+});
+
+voiceToggle.addEventListener('change', () => setVoiceEnabled(voiceToggle.checked));
+
+modeSelect.addEventListener('change', resetAll);
+minutesInput.addEventListener('change', resetAll);
+targetInput.addEventListener('change', resetAll);
+
+workoutBtn.addEventListener('click', async () => {
+  if (clock.status === 'countdown' || clock.status === 'running') {
+    const e = clock.stop(performance.now());
+    if (e) handleClockEvent(e);
+    return;
+  }
+  if (!(await ensureStarted())) return;
+  resetAll();
+  clock.start(performance.now());
+  renderWorkoutControls();
+});
 
 // ---------- Exercise picker ----------
 
 function selectExercise(next: ExerciseDef): void {
   exercise = next;
   counter = new RepCounter(exercise.config);
+  angleFilter.reset();
   saveSetting(EXERCISE_KEY, exercise.id);
   for (const btn of picker.querySelectorAll('button')) {
     btn.setAttribute('aria-checked', String(btn.dataset.id === exercise.id));
   }
   setupHintEl.textContent = exercise.setupHint;
   dbg.metricLabel.textContent = exercise.metricLabel;
-  resetCount();
+  // Mid-workout switches keep the log; otherwise start fresh.
+  if (clock.status !== 'running' && clock.status !== 'countdown') resetAll();
+  renderPhase();
 }
 
 for (const ex of EXERCISES) {
@@ -270,8 +400,3 @@ function saveSetting(key: string, value: string): void {
     /* ignore */
   }
 }
-
-$('flip-btn').addEventListener('click', async () => {
-  facingMode = facingMode === 'user' ? 'environment' : 'user';
-  if (stream) await startCamera();
-});

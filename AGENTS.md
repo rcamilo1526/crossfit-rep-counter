@@ -23,6 +23,7 @@ Run `npm test` and `npm run build` before committing. Both must pass.
 ```
 src/
   main.ts                 UI wiring: camera, frame loop, exercise picker, skeleton drawing, voice, debug panel
+  ui/                     small DOM/browser helpers (audio: speech + beeps, format: time strings)
   style.css
   core/                   framework-free, unit-testable logic (no DOM access here)
     poseDetector.ts       creates PoseLandmarker (GPU → CPU fallback), loads model from public/
@@ -30,6 +31,7 @@ src/
     angles.ts             angleDeg(a, b, c): angle at b, in degrees
     oneEuro.ts            One Euro smoothing filter
     repCounter.ts         generic hysteresis rep state machine (waiting → up → down → up = rep)
+    workoutClock.ts       workout timing (free / AMRAP / For Time), 3-2-1 countdown, rep + no-rep log
     exercises/
       types.ts            ExerciseDef + Measurement ({ ok, value, side } | { ok: false, hint })
       visibility.ts       pickSide(): choose the body side the camera sees best
@@ -68,4 +70,5 @@ docs/PLAN.md              full implementation roadmap
 - Camera access needs HTTPS or `localhost`. Use `dev:phone` for phones.
 - The front camera is mirrored with CSS only (`.mirrored`). Never mirror landmark math.
 - iOS Safari needs `playsinline muted` on `<video>`, and a user gesture before speech/audio. The Start button provides it.
+- The global `[hidden] { display: none !important }` rule in `style.css` lets the `hidden` attribute win over component `display` rules. Keep it.
 - MediaPipe logs `landmark_projection_calculator ... NORM_RECT without IMAGE_DIMENSIONS` and `OpenGL error checking is disabled` warnings in the console. Both are harmless.
