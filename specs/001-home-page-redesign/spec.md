@@ -129,7 +129,7 @@ checklist in the plan's quickstart on a laptop and a phone.
 - **FR-011**: All user-facing text MUST be rewritten in a **coach voice**: short, direct, imperative
   cues like a coach calling from the floor ("Lower.", "Lock out.", "Time."), never chatty or
   promotional. The app MUST get a new name, used consistently in the page title, home page and
-  summary; the working name is "Chalkline" until the user approves a final one.
+  summary. The user approved **Chalkline**.
 - **FR-012**: Text MUST stay short enough to read mid-workout: hints and no-rep messages of at most
   6 words, and spoken cues no longer than today's.
 - **FR-013**: Text contrast MUST meet WCAG 2.1 AA (4.5:1 for body text, 3:1 for large text), and all
@@ -171,8 +171,6 @@ checklist in the plan's quickstart on a laptop and a phone.
   them.
 - Exercise names in the picker may be restyled but keep their meaning (e.g. "Air squat" stays
   recognisable).
-- The final app name is confirmed by the user during planning; "Chalkline" is a placeholder that is
-  easy to swap.
 - The display typeface is bundled with the app (no third-party font service), in line with the
   on-device principle.
 - Docs that describe the UI (README tips, AGENTS.md layout) are updated to match.

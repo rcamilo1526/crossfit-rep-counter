@@ -85,16 +85,16 @@ export function parseSegments(text: string): { segments: WodSegment[]; errors: s
     if (!line) return;
     const m = /^(\d+)\s*(?:x\s+)?(.+)$/i.exec(line);
     if (!m) {
-      errors.push(`Line ${i + 1}: write it as "<reps> <movement>", e.g. "10 push-ups"`);
+      errors.push(`Line ${i + 1}: write "{reps} {movement}", like "10 push-ups"`);
       return;
     }
     const exerciseId = resolveExercise(m[2]);
     const reps = Number(m[1]);
-    if (!exerciseId) errors.push(`Line ${i + 1}: unknown movement "${m[2]}"`);
-    else if (reps < 1) errors.push(`Line ${i + 1}: reps must be at least 1`);
+    if (!exerciseId) errors.push(`Line ${i + 1}: don't know "${m[2]}"`);
+    else if (reps < 1) errors.push(`Line ${i + 1}: at least 1 rep`);
     else segments.push({ exerciseId, reps });
   });
-  if (!segments.length && !errors.length) errors.push('Add at least one movement');
+  if (!segments.length && !errors.length) errors.push('Add a movement');
   return { segments, errors };
 }
 

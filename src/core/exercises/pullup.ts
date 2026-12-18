@@ -9,7 +9,7 @@ export const pullup: ExerciseDef = {
   id: 'pullup',
   name: 'Pull-up',
   metricLabel: 'Elbow angle',
-  setupHint: 'Face the camera from 2–3 m away, framed so the bar, your hands and your head are all visible.',
+  setupHint: 'Face the camera, 2–3 m away. Bar, hands and head in view.',
   startLabel: 'DEAD HANG',
   config: {
     downThreshold: 100,
@@ -25,12 +25,12 @@ export const pullup: ExerciseDef = {
       { shoulder: LM.L_SHOULDER, elbow: LM.L_ELBOW, wrist: LM.L_WRIST },
       { shoulder: LM.R_SHOULDER, elbow: LM.R_ELBOW, wrist: LM.R_WRIST },
     );
-    if (!arm) return { ok: false, hint: 'Face the camera: shoulders, elbows and hands need to be visible' };
+    if (!arm) return { ok: false, hint: 'Face me. Show arms and hands.' };
     const { shoulder, elbow, wrist } = arm.joints;
     // Only count while hanging (hands above shoulders), so other arm movements are ignored.
     if (!isAbove(image[wrist], image[shoulder])) return { ok: false, hint: 'Hang from the bar' };
     const value = angleDeg(world[shoulder], world[elbow], world[wrist]);
-    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still, re-detecting…' };
+    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still.' };
     const bottomOk = isAbove(image[LM.NOSE], image[wrist]);
     return { ok: true, value, side: arm.side, bottomOk };
   },

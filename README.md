@@ -1,6 +1,8 @@
-# Rep Counter
+# Chalkline
 
-A real-time CrossFit rep counter that runs in the browser. Pick a movement, then point the camera at yourself. Or choose **Auto detect**, which recognises the movement after 2 reps. Optionally run it as a timed workout (AMRAP or For Time) with a 3-2-1 countdown, or as a full **WOD**. Pick a preset like *Cindy*, or type your own ("10 push-ups", one per line), and the app switches movements, counts rounds and times the workout.
+A real-time CrossFit rep counter with a gym chalkboard layout. Open the home page for supported movements, workout modes and camera setup. Tap **Start training** to turn on the camera. Tap **Home** to turn it off. During a timed workout, confirm before leaving.
+
+Pick a movement or choose **Auto** to lock in after 2 reps. Count freely or start a timed workout (**AMRAP** or **For time**) with a 3-2-1 countdown. For a **WOD**, pick a preset like *Cindy* or type one movement per line ("10 push-ups"). Chalkline switches movements, counts rounds and times the workout.
 
 | Movement | Tracks | Rep = |
 |---|---|---|
@@ -24,10 +26,10 @@ It uses MediaPipe Pose Landmarker (lite, GPU) to find your body. Everything runs
     npm test             # unit tests
 
 ## Tips
-- **Squats:** camera 2–3 m away at hip height, to your side or at 45°. Stand tall first. Half squats show "Go deeper" and don't count.
-- **Push-ups:** camera on the floor about 2 m away, pointing at your side. Start in the top plank. Shallow reps show "Chest lower".
-- **Summary:** when a timed workout ends, or any time you tap *Summary*, you get reps, time, reps/min, time per rep, breaks, no-reps, a reps-over-time chart and a short written analysis of your pacing.
-- **Busy gym?** Turn on *Several people in view*. The app follows the closest person, and you can tap someone on the video to follow them instead.
-- Tune thresholds in `src/core/exercises/<movement>.ts` (`config`), using the live angle in the side panel as a guide.
+- **Squats.** Set the camera 2–3 m away at hip height, side-on or at 45°. Stand tall first. If you see “Go deeper,” lower your hips.
+- **Push-ups.** Set the camera on the floor, 2 m away, side-on. Start in plank. If you see “Chest lower,” go lower.
+- **Summary.** Open **The board** to check reps, time, pace, breaks and no-reps. Use **Show as table** for the numbers behind the chart.
+- **Crowd mode.** Turn it on when several athletes are in frame. Tap the athlete you want to follow.
+- **Tuning.** Use the live angle in the side panel to tune `config` in `src/core/exercises/<movement>.ts`.
 
 See [`docs/PLAN.md`](docs/PLAN.md) for the full roadmap, and [`AGENTS.md`](AGENTS.md) for contributor/agent notes.

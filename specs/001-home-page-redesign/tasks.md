@@ -33,7 +33,7 @@ Single static web app at the repository root: `index.html`, `public/`, `src/`, `
 **Purpose**: Branch, baseline numbers and font assets
 
 - [ ] T001 Create branch `001-home-page-redesign` from `main`, then record the baseline Pose FPS and Inference ms for an air-squat set on laptop and phone (quickstart.md "Prerequisites") in specs/001-home-page-redesign/baseline.md
-- [ ] T002 [P] Add self-hosted fonts to public/fonts/: Barlow Condensed 600 and 800, Barlow 400 and 600, Latin-subset WOFF2, named `barlow-condensed-600.woff2`, `barlow-condensed-800.woff2`, `barlow-400.woff2`, `barlow-600.woff2`, plus the SIL `OFL.txt`; check that the Barlow Condensed subset keeps the `tnum` feature (research.md R5)
+- [X] T002 [P] Add self-hosted fonts to public/fonts/: Barlow Condensed 600 and 800, Barlow 400 and 600, Latin-subset WOFF2, named `barlow-condensed-600.woff2`, `barlow-condensed-800.woff2`, `barlow-400.woff2`, `barlow-600.woff2`, plus the SIL `OFL.txt`; check that the Barlow Condensed subset keeps the `tnum` feature (research.md R5)
 
 ---
 
@@ -43,7 +43,7 @@ Single static web app at the repository root: `index.html`, `public/`, `src/`, `
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T003 In src/style.css, add `@font-face` rules for the four files in public/fonts/ (`font-display: swap`) and the `:root` tokens from data-model.md "Visual identity" with values from research.md R4 (`--board`, `--slab`, `--ledge`, `--chalk`, `--dust`, `--orange`, `--yellow`, `--red`, `--green`, `--font-display`, `--font-body`, `--radius`, `--border`, `--chalk-dust`); point the old variables at them (`--bg: var(--board)`, `--panel: var(--slab)`, `--text: var(--chalk)`, `--muted: var(--dust)`, `--accent: var(--orange)`, `--warn: var(--yellow)`, `--bad: var(--red)`) so existing rules keep working; keep the global `[hidden]` rule
+- [X] T003 In src/style.css, add `@font-face` rules for the four files in public/fonts/ (`font-display: swap`) and the `:root` tokens from data-model.md "Visual identity" with values from research.md R4 (`--board`, `--slab`, `--ledge`, `--chalk`, `--dust`, `--orange`, `--yellow`, `--red`, `--green`, `--font-display`, `--font-body`, `--radius`, `--border`, `--chalk-dust`); point the old variables at them (`--bg: var(--board)`, `--panel: var(--slab)`, `--text: var(--chalk)`, `--muted: var(--dust)`, `--accent: var(--orange)`, `--warn: var(--yellow)`, `--bad: var(--red)`) so existing rules keep working; keep the global `[hidden]` rule
 
 **Checkpoint**: The app runs exactly as before, with the new palette and fonts available
 
@@ -59,14 +59,14 @@ cases) all pass.
 
 ### Implementation for User Story 1
 
-- [ ] T004 [US1] In index.html, add `<section id="home">` before `<main id="app">` with the home content from contracts/copy-deck.md "Home page (new)" (wordmark, headline, sub-line, `#home-start` button, privacy line, movement list, modes, setup steps, `#home-unsupported` paragraph with `hidden`); give `<main id="app">` the `hidden` attribute; ids per contracts/ui-contract.md "Added"
-- [ ] T005 [US1] In index.html, turn the training overlay into a status overlay: remove the `<h1>` from `#start-screen`, relabel `#start-btn` "Retry" (keep its id), add a Home link button in the overlay, add a panel header in `#panel` with `#home-btn` ("← Home"), and add `<dialog id="leave-dialog">` with "End the workout?", `#leave-confirm` ("End workout") and `#leave-cancel` ("Keep going") per contracts/ui-contract.md and contracts/copy-deck.md "Training screen"
-- [ ] T006 [US1] In src/main.ts, add the screen controller for data-model.md `Screen.screen` (`'home' | 'training'`, `'home'` on every load, never persisted): `showHome()` and `showTraining()` toggle `hidden` on `#home` and `#app` so exactly one is visible; `showHome()` also closes the summary dialog
-- [ ] T007 [US1] In src/main.ts, add `stopCamera()` and the data-model.md `Screen.paused` flag: stop all stream tracks, set `video.srcObject = null` and `stream = null`, clear the overlay canvas, set `paused = true` and `loopRunning = false`; make `onFrame()` return without rescheduling while `paused`; make `ensureStarted()` clear `paused` and restart the loop; keep `detector` loaded (research.md R3)
-- [ ] T008 [US1] In src/main.ts, wire `#home-start`: if `!window.isSecureContext || !navigator.mediaDevices?.getUserMedia`, show `#home-unsupported` and stay home; otherwise `showTraining()`, `history.pushState({ screen: 'training' }, '')`, then `ensureStarted()` in the same click handler and `speak('Ready')` on success (research.md R1–R2, ui-contract.md "Behaviour")
-- [ ] T009 [US1] In src/main.ts, add the leave flow for `#home-btn`, the overlay Home button and `popstate`: if no workout is running or counting down, `stopCamera()` then `showHome()`; otherwise open `#leave-dialog`, where `#leave-confirm` stops the workout through the same path as the Stop button then leaves, and `#leave-cancel` closes the dialog and re-pushes the history state when the trigger was `popstate`, without stacking extra entries (data-model.md "Transitions")
-- [ ] T010 [US1] In src/main.ts, update the `ensureStarted()` status and error texts to the copy-deck "Status" rows ("Camera on…", "Warming up…", "No camera access. Allow it, then retry.", "Camera failed: {message}") and make sure the overlay with Retry and Home is visible on error
-- [ ] T011 [P] [US1] In src/style.css, style `#home` with the chalkboard tokens: wordmark and headings in `--font-display`, movement list as a ruled whiteboard, `--chalk-dust` texture behind it, orange primary `#home-start` with `--board` text, no horizontal scroll and the start button visible without scrolling at 360×640 portrait and landscape; style the panel header, the overlay's Retry/Home buttons and `#leave-dialog` (square edges, no shadow)
+- [X] T004 [US1] In index.html, add `<section id="home">` before `<main id="app">` with the home content from contracts/copy-deck.md "Home page (new)" (wordmark, headline, sub-line, `#home-start` button, privacy line, movement list, modes, setup steps, `#home-unsupported` paragraph with `hidden`); give `<main id="app">` the `hidden` attribute; ids per contracts/ui-contract.md "Added"
+- [X] T005 [US1] In index.html, turn the training overlay into a status overlay: remove the `<h1>` from `#start-screen`, relabel `#start-btn` "Retry" (keep its id), add a Home link button in the overlay, add a panel header in `#panel` with `#home-btn` ("← Home"), and add `<dialog id="leave-dialog">` with "End the workout?", `#leave-confirm` ("End workout") and `#leave-cancel` ("Keep going") per contracts/ui-contract.md and contracts/copy-deck.md "Training screen"
+- [X] T006 [US1] In src/main.ts, add the screen controller for data-model.md `Screen.screen` (`'home' | 'training'`, `'home'` on every load, never persisted): `showHome()` and `showTraining()` toggle `hidden` on `#home` and `#app` so exactly one is visible; `showHome()` also closes the summary dialog
+- [X] T007 [US1] In src/main.ts, add `stopCamera()` and the data-model.md `Screen.paused` flag: stop all stream tracks, set `video.srcObject = null` and `stream = null`, clear the overlay canvas, set `paused = true` and `loopRunning = false`; make `onFrame()` return without rescheduling while `paused`; make `ensureStarted()` clear `paused` and restart the loop; keep `detector` loaded (research.md R3)
+- [X] T008 [US1] In src/main.ts, wire `#home-start`: if `!window.isSecureContext || !navigator.mediaDevices?.getUserMedia`, show `#home-unsupported` and stay home; otherwise `showTraining()`, `history.pushState({ screen: 'training' }, '')`, then `ensureStarted()` in the same click handler and `speak('Ready')` on success (research.md R1–R2, ui-contract.md "Behaviour")
+- [X] T009 [US1] In src/main.ts, add the leave flow for `#home-btn`, the overlay Home button and `popstate`: if no workout is running or counting down, `stopCamera()` then `showHome()`; otherwise open `#leave-dialog`, where `#leave-confirm` stops the workout through the same path as the Stop button then leaves, and `#leave-cancel` closes the dialog and re-pushes the history state when the trigger was `popstate`, without stacking extra entries (data-model.md "Transitions")
+- [X] T010 [US1] In src/main.ts, update the `ensureStarted()` status and error texts to the copy-deck "Status" rows ("Camera on…", "Warming up…", "No camera access. Allow it, then retry.", "Camera failed: {message}") and make sure the overlay with Retry and Home is visible on error
+- [X] T011 [P] [US1] In src/style.css, style `#home` with the chalkboard tokens: wordmark and headings in `--font-display`, movement list as a ruled whiteboard, `--chalk-dust` texture behind it, orange primary `#home-start` with `--board` text, no horizontal scroll and the start button visible without scrolling at 360×640 portrait and landscape; style the panel header, the overlay's Retry/Home buttons and `#leave-dialog` (square edges, no shadow)
 
 **Checkpoint**: US1 works end to end; quickstart.md §2–4 pass on laptop and phone
 
@@ -81,8 +81,8 @@ checklist passes.
 
 ### Implementation for User Story 3
 
-- [ ] T012 [US3] Check that every id under "Preserved" in contracts/ui-contract.md still exists in index.html with the same element type, along with `playsinline muted` on `#video`, `role="radiogroup"` on the picker and the `#mode-select` / `#wod-type` option values; fix any drift in index.html
-- [ ] T013 [US3] Run `npm test` and `npm run build` and fix any failure in src/main.ts or index.html without touching `config` values, `measure()` logic or src/core/repCounter.ts
+- [X] T012 [US3] Check that every id under "Preserved" in contracts/ui-contract.md still exists in index.html with the same element type, along with `playsinline muted` on `#video`, `role="radiogroup"` on the picker and the `#mode-select` / `#wod-type` option values; fix any drift in index.html
+- [X] T013 [US3] Run `npm test` and `npm run build` and fix any failure in src/main.ts or index.html without touching `config` values, `measure()` logic or src/core/repCounter.ts
 - [ ] T014 [US3] Walk the quickstart.md §5 regression checklist on laptop (`npm run dev`) and phone (`npm run dev:phone`), then compare FPS and inference against specs/001-home-page-redesign/baseline.md (quickstart.md §7, pass = within 10%); log results in specs/001-home-page-redesign/baseline.md
 
 **Checkpoint**: MVP (US1 + US3) is shippable: home page live, training unchanged
@@ -98,22 +98,22 @@ summary showing none of the patterns forbidden in contracts/ui-contract.md "Visu
 
 ### Visual identity for User Story 2
 
-- [ ] T015 [US2] In src/style.css, restyle the training screen: panel with `--chalk-dust` texture (never over `#stage`), buttons, picker (active = `--orange` fill, `--board` text), fields, select, textarea, controls and debug list with `--radius`, `--border`, no shadows; `#count`, `.clock`, `.countdown` and `.phase` in `--font-display` with `tabular-nums`, `#count` at least `clamp(6rem, 18vw, 11rem)`; feedback in `--red`, never on `--ledge` at body size
-- [ ] T016 [US2] In src/style.css, restyle the summary dialog: tiles, chart bars and peak label, tooltip, insights list and table with the same tokens; headings in `--font-display`
-- [ ] T017 [US2] In src/style.css, add a 2 px `--orange` `:focus-visible` outline for every interactive element and a `prefers-reduced-motion: reduce` block that turns off all transitions and animations; remove any remaining `gradient` (except `--chalk-dust`), `backdrop-filter`, `box-shadow` and `border-radius` above 2 px
-- [ ] T018 [P] [US2] In src/main.ts `drawSkeletons()`, switch the skeleton colours to the palette: tracked athlete `#7bd88f` when up and `#f2c94c` when down, other people a translucent `#a8a399`, joints `#ece8df` (research.md R4); keep them as constants, with no per-frame allocation
-- [ ] T019 [P] [US2] Redraw public/favicon.svg in the new identity: orange mark on `--board`, square edges
+- [X] T015 [US2] In src/style.css, restyle the training screen: panel with `--chalk-dust` texture (never over `#stage`), buttons, picker (active = `--orange` fill, `--board` text), fields, select, textarea, controls and debug list with `--radius`, `--border`, no shadows; `#count`, `.clock`, `.countdown` and `.phase` in `--font-display` with `tabular-nums`, `#count` at least `clamp(6rem, 18vw, 11rem)`; feedback in `--red`, never on `--ledge` at body size
+- [X] T016 [US2] In src/style.css, restyle the summary dialog: tiles, chart bars and peak label, tooltip, insights list and table with the same tokens; headings in `--font-display`
+- [X] T017 [US2] In src/style.css, add a 2 px `--orange` `:focus-visible` outline for every interactive element and a `prefers-reduced-motion: reduce` block that turns off all transitions and animations; remove any remaining `gradient` (except `--chalk-dust`), `backdrop-filter`, `box-shadow` and `border-radius` above 2 px
+- [X] T018 [P] [US2] In src/main.ts `drawSkeletons()`, switch the skeleton colours to the palette: tracked athlete `#7bd88f` when up and `#f2c94c` when down, other people a translucent `#a8a399`, joints `#ece8df` (research.md R4); keep them as constants, with no per-frame allocation
+- [X] T019 [P] [US2] Redraw public/favicon.svg in the new identity: orange mark on `--board`, square edges
 
 ### Copy rewrite for User Story 2
 
-- [ ] T020 [P] [US2] In index.html, apply contracts/copy-deck.md to all static text: `<title>`, mode options, field labels, the workout button's initial label, control labels, the Crowd mode tooltip, summary title "The board", "Coach's notes", "Show as table"
-- [ ] T021 [US2] In src/main.ts, apply contracts/copy-deck.md to all dynamic text: auto setup hint, "Auto" / "Auto: {name}" picker label, "READING…", "Step into frame", "Tap your athlete", workout button labels ("Start the clock" / "Stop" / "Go again"), finish and WOD finish messages, "Next: …" / "Last one"; spoken cues reuse the same strings
-- [ ] T022 [P] [US2] In src/ui/summaryView.ts, check every label and aria-label against contracts/copy-deck.md "Summary dialog" and change only those it lists
-- [ ] T023 [P] [US2] In src/core/exercises/squat.ts, pushup.ts, situp.ts, pullup.ts, lunge.ts, jumpingJack.ts, kbSwing.ts, wallBall.ts and burpee.ts, change only the `setupHint`, `hint`, `partialReason` and `topReason` strings to contracts/copy-deck.md "Movement hints and no-rep reasons"; do not touch `name`, `startLabel`, `config` numbers or `measure()` logic
-- [ ] T024 [P] [US2] In src/core/analysis.ts, rewrite the insight strings to contracts/copy-deck.md "Insights", keeping the same conditions and numbers
-- [ ] T025 [P] [US2] In src/core/wod.ts, rewrite the parser error strings to contracts/copy-deck.md "WOD parser errors", keeping the same validation
-- [ ] T026 [US2] Review every live cue (hints, no-rep reasons, phase labels, spoken cues) and confirm each is 6 words or fewer (spec FR-012); fix any that aren't in its source file
-- [ ] T027 [US2] Update only the expected message strings in tests/analysis.test.ts, tests/exercises.test.ts, tests/movements.test.ts and tests/wod.test.ts to match T023–T025, then run `npm test`; no logic assertion may change
+- [X] T020 [P] [US2] In index.html, apply contracts/copy-deck.md to all static text: `<title>`, mode options, field labels, the workout button's initial label, control labels, the Crowd mode tooltip, summary title "The board", "Coach's notes", "Show as table"
+- [X] T021 [US2] In src/main.ts, apply contracts/copy-deck.md to all dynamic text: auto setup hint, "Auto" / "Auto: {name}" picker label, "READING…", "Step into frame", "Tap your athlete", workout button labels ("Start the clock" / "Stop" / "Go again"), finish and WOD finish messages, "Next: …" / "Last one"; spoken cues reuse the same strings
+- [X] T022 [P] [US2] In src/ui/summaryView.ts, check every label and aria-label against contracts/copy-deck.md "Summary dialog" and change only those it lists
+- [X] T023 [P] [US2] In src/core/exercises/squat.ts, pushup.ts, situp.ts, pullup.ts, lunge.ts, jumpingJack.ts, kbSwing.ts, wallBall.ts and burpee.ts, change only the `setupHint`, `hint`, `partialReason` and `topReason` strings to contracts/copy-deck.md "Movement hints and no-rep reasons"; do not touch `name`, `startLabel`, `config` numbers or `measure()` logic
+- [X] T024 [P] [US2] In src/core/analysis.ts, rewrite the insight strings to contracts/copy-deck.md "Insights", keeping the same conditions and numbers
+- [X] T025 [P] [US2] In src/core/wod.ts, rewrite the parser error strings to contracts/copy-deck.md "WOD parser errors", keeping the same validation
+- [X] T026 [US2] Review every live cue (hints, no-rep reasons, phase labels, spoken cues) and confirm each is 6 words or fewer (spec FR-012); fix any that aren't in its source file
+- [X] T027 [US2] Update only the expected message strings in tests/analysis.test.ts, tests/exercises.test.ts, tests/movements.test.ts and tests/wod.test.ts to match T023–T025, then run `npm test`; no logic assertion may change
 
 **Checkpoint**: All three stories work together; quickstart.md §6 passes
 
@@ -123,11 +123,11 @@ summary showing none of the patterns forbidden in contracts/ui-contract.md "Visu
 
 **Purpose**: Docs, final audits and the app name
 
-- [ ] T028 [P] Update README.md: new name, the home-page flow (Start training, Home), the chalkboard look, and the tips rewritten in the new voice
-- [ ] T029 [P] Update AGENTS.md: add `public/fonts/` and the home screen to "Layout", mention the screen controller and `stopCamera()` in `main.ts`, and add a gotcha that the camera is fully stopped on the home screen and the model is kept loaded
-- [ ] T030 Run the visual and accessibility audit in quickstart.md §6 (axe or Lighthouse on home and training, keyboard-only pass, forbidden-pattern grep of src/style.css) and fix findings in src/style.css or index.html
+- [X] T028 [P] Update README.md: new name, the home-page flow (Start training, Home), the chalkboard look, and the tips rewritten in the new voice
+- [X] T029 [P] Update AGENTS.md: add `public/fonts/` and the home screen to "Layout", mention the screen controller and `stopCamera()` in `main.ts`, and add a gotcha that the camera is fully stopped on the home screen and the model is kept loaded
+- [X] T030 Run the visual and accessibility audit in quickstart.md §6 (axe or Lighthouse on home and training, keyboard-only pass, forbidden-pattern grep of src/style.css) and fix findings in src/style.css or index.html
 - [ ] T031 Run the full quickstart.md §1–7 plus `npm test` and `npm run build` on the final build and record results in specs/001-home-page-redesign/baseline.md
-- [ ] T032 Ask the user to confirm the app name ("Chalkline" is a working name); if it changes, swap it in index.html, public/favicon.svg, README.md and specs/001-home-page-redesign/contracts/copy-deck.md
+- [X] T032 Confirm the app name with the user. The user approved Chalkline as used in index.html, public/favicon.svg, README.md and specs/001-home-page-redesign/contracts/copy-deck.md.
 
 ---
 
@@ -209,3 +209,11 @@ Commit after each checkpoint. Before each commit, `npm test` and `npm run build`
 - [P] tasks touch different files and have no dependency on incomplete tasks
 - Never change thresholds, gates or counter logic in this feature (spec FR-008)
 - Keep the per-frame path (`processFrame`) free of new allocations (constitution V)
+
+---
+
+## Phase 7: Convergence
+
+- [ ] T033 In src/main.ts `startTrainingCamera()`, show a clear message when the device has no usable camera (`NotFoundError` or `OverconstrainedError`), for example "No camera found.", instead of the generic "Camera failed: {message}"; add that row to the "Training screen" status rows in specs/001-home-page-redesign/contracts/copy-deck.md per spec Edge Cases "device has no camera" (partial)
+- [ ] T034 In AGENTS.md "Performance constraints", rename "Several people in view" to "Crowd mode" to match index.html and README.md per FR-011 / T029 (partial)
+- [ ] T035 Decide whether the Codex integration (`.agents/skills/`, `.specify/integrations/codex.manifest.json`, the `codex` entry in `.specify/integration.json`) and the new `.gitignore` entries (`build/`, `.env*`) belong in this feature; if not, keep them out of the feature commit and commit them separately per plan "Project Structure" scope (unrequested)

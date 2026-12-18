@@ -8,7 +8,7 @@ export const squat: ExerciseDef = {
   id: 'squat',
   name: 'Air squat',
   metricLabel: 'Knee angle',
-  setupHint: 'Camera 2–3 m away at hip height, to your side or at 45°. Hips, knees and ankles must be visible.',
+  setupHint: '2–3 m away, hip height, side-on or 45°. Hips to ankles in view.',
   startLabel: 'STAND TALL',
   config: {
     downThreshold: 100,
@@ -24,10 +24,10 @@ export const squat: ExerciseDef = {
       { hip: LM.L_HIP, knee: LM.L_KNEE, ankle: LM.L_ANKLE },
       { hip: LM.R_HIP, knee: LM.R_KNEE, ankle: LM.R_ANKLE },
     );
-    if (!leg) return { ok: false, hint: 'Step back: your hips, knees and ankles need to be visible' };
+    if (!leg) return { ok: false, hint: 'Step back. Show your legs.' };
     const { hip, knee, ankle } = leg.joints;
     const value = angleDeg(world[hip], world[knee], world[ankle]);
-    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still, re-detecting…' };
+    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still.' };
     return { ok: true, value, side: leg.side };
   },
 };

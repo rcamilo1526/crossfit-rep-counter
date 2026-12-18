@@ -11,7 +11,7 @@ Add a home screen that loads first and asks for nothing, and move camera start t
 (with a confirm during a workout), and the old start overlay becomes a status/retry overlay.
 Restyle everything in a gym-chalkboard identity (charcoal greys, chalk text, one safety-orange
 accent, self-hosted Barlow Condensed/Barlow, hard edges) and rewrite all copy in a short coach voice
-under the working name "Chalkline". No rep-counting logic or thresholds change.
+under the name "Chalkline". No rep-counting logic or thresholds change.
 
 ## Technical Context
 
@@ -120,8 +120,6 @@ Risks:
 - `requestVideoFrameCallback` never fires once the stream is stopped, so the loop must restart
   through `ensureStarted()` (`loopRunning` reset in `stopCamera()`).
 - `popstate` while the leave dialog is open must not stack history entries.
-- The final app name is still a working name; it's isolated to the title, wordmark, favicon and
-  summary header.
 
 ## Complexity Tracking
 

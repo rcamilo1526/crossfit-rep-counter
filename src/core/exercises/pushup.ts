@@ -13,7 +13,7 @@ export const pushup: ExerciseDef = {
   id: 'pushup',
   name: 'Push-up',
   metricLabel: 'Elbow angle',
-  setupHint: 'Camera on the floor 2 m away, pointing at your side. Shoulders, elbows, wrists and hips must be visible.',
+  setupHint: 'Camera on the floor, 2 m away, side-on. Shoulders to hips in view.',
   startLabel: 'PLANK UP',
   config: {
     downThreshold: 90,
@@ -29,13 +29,13 @@ export const pushup: ExerciseDef = {
       { shoulder: LM.L_SHOULDER, elbow: LM.L_ELBOW, wrist: LM.L_WRIST, hip: LM.L_HIP },
       { shoulder: LM.R_SHOULDER, elbow: LM.R_ELBOW, wrist: LM.R_WRIST, hip: LM.R_HIP },
     );
-    if (!arm) return { ok: false, hint: 'Turn sideways: shoulders, elbows, wrists and hips need to be visible' };
+    if (!arm) return { ok: false, hint: 'Turn sideways. Show arms and hips.' };
     const { shoulder, elbow, wrist, hip } = arm.joints;
     if (torsoTiltDeg(world[shoulder], world[hip]) > MAX_TORSO_TILT) {
-      return { ok: false, hint: 'Get into push-up position' };
+      return { ok: false, hint: 'Get in plank' };
     }
     const value = angleDeg(world[shoulder], world[elbow], world[wrist]);
-    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still, re-detecting…' };
+    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still.' };
     return { ok: true, value, side: arm.side };
   },
 };

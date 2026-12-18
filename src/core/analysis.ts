@@ -118,12 +118,12 @@ const clockTime = (ms: number) => {
 };
 
 function insights(a: Analysis, noReps: NoRepLogEntry[], nameOf: (id: string) => string): string[] {
-  if (a.totalReps === 0) return ['No reps recorded yet.'];
+  if (a.totalReps === 0) return ['No reps yet.'];
   const out: string[] = [];
 
   out.push(
-    `${a.totalReps} reps in ${clockTime(a.durationMs)}, ${a.repsPerMinute.toFixed(1)} reps/min` +
-      (a.avgGapMs !== null ? `, one rep every ${secs(a.avgGapMs)} on average.` : '.'),
+    `${a.totalReps} reps in ${clockTime(a.durationMs)}. ${a.repsPerMinute.toFixed(1)} reps/min` +
+      (a.avgGapMs !== null ? `, one every ${secs(a.avgGapMs)}.` : '.'),
   );
 
   if (a.fastestGapMs !== null && a.slowestGapMs !== null && a.gapsMs.length >= 2) {
@@ -133,11 +133,11 @@ function insights(a: Analysis, noReps: NoRepLogEntry[], nameOf: (id: string) => 
   if (a.paceChangePct !== null) {
     const pct = Math.round(Math.abs(a.paceChangePct));
     if (a.paceChangePct <= -15) {
-      out.push(`Your pace dropped ${pct}% from the first third to the last third. Starting a little slower could keep it steadier.`);
+      out.push(`Pace fell ${pct}% from first third to last. Start a touch slower.`);
     } else if (a.paceChangePct >= 10) {
-      out.push(`You finished ${pct}% faster than you started, a strong negative split.`);
+      out.push(`Finished ${pct}% faster than you started. Strong negative split.`);
     } else {
-      out.push(`Steady pace: the last third was within ${pct}% of the first.`);
+      out.push(`Steady: last third within ${pct}% of the first.`);
     }
   }
 
@@ -145,11 +145,11 @@ function insights(a: Analysis, noReps: NoRepLogEntry[], nameOf: (id: string) => 
     const longest = a.breaks.reduce((m, b) => (b.durationMs > m.durationMs ? b : m));
     const rest = a.breaks.reduce((s, b) => s + b.durationMs, 0);
     out.push(
-      `${a.breaks.length} ${a.breaks.length === 1 ? 'break' : 'breaks'} longer than ${secs(Math.max(MIN_BREAK_MS, 2.5 * (a.medianGapMs ?? 0)))} ` +
-        `(longest ${secs(longest.durationMs)} at ${clockTime(longest.atMs)}), ${secs(rest)} of rest in total.`,
+      `${a.breaks.length} ${a.breaks.length === 1 ? 'break' : 'breaks'} over ${secs(Math.max(MIN_BREAK_MS, 2.5 * (a.medianGapMs ?? 0)))} ` +
+        `(longest ${secs(longest.durationMs)} at ${clockTime(longest.atMs)}). ${secs(rest)} resting in total.`,
     );
   } else if (a.totalReps >= 5) {
-    out.push('No breaks: an unbroken effort.');
+    out.push('Unbroken. No breaks.');
   }
 
   if (noReps.length) {

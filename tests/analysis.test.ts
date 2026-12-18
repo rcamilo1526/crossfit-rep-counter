@@ -8,7 +8,7 @@ describe('analyze', () => {
     const a = analyze([], [], 0, 60_000);
     expect(a.totalReps).toBe(0);
     expect(a.avgGapMs).toBeNull();
-    expect(a.insights).toEqual(['No reps recorded yet.']);
+    expect(a.insights).toEqual(['No reps yet.']);
     expect(a.buckets).toHaveLength(4);
   });
 
@@ -24,7 +24,7 @@ describe('analyze', () => {
   it('finds breaks longer than max(4 s, 2.5× median)', () => {
     const a = analyze(reps([2000, 4000, 6000, 16_000, 18_000, 20_000]), [], 0, 30_000);
     expect(a.breaks).toEqual([{ atMs: 6000, durationMs: 10_000 }]);
-    expect(a.insights.some((s) => s.includes('1 break longer than'))).toBe(true);
+    expect(a.insights.some((s) => s.includes('1 break over'))).toBe(true);
   });
 
   it('detects a pace drop between the first and last third', () => {
@@ -34,7 +34,7 @@ describe('analyze', () => {
     const last = [42_000, 48_000, 54_000, 59_000];
     const a = analyze(reps([...first, ...middle, ...last]), [], 0, 60_000);
     expect(a.paceChangePct).toBeCloseTo(-60);
-    expect(a.insights.some((s) => s.includes('pace dropped 60%'))).toBe(true);
+    expect(a.insights.some((s) => s.includes('Pace fell 60%'))).toBe(true);
   });
 
   it('summarises no-reps by reason and splits by movement', () => {

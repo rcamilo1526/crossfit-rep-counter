@@ -44,7 +44,7 @@ describe('parseSegments', () => {
   });
 
   it('requires at least one movement', () => {
-    expect(parseSegments('  ').errors).toEqual(['Add at least one movement']);
+    expect(parseSegments('  ').errors).toEqual(['Add a movement']);
   });
 });
 

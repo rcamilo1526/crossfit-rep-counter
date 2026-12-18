@@ -18,8 +18,17 @@ import { formatTime } from './ui/format';
 const TARGET_INFERENCE_FPS = 20;
 const MIN_FRAME_GAP_MS = 1000 / TARGET_INFERENCE_FPS;
 const CLOCK_TICK_MS = 100;
+const SKELETON_UP = '#7bd88f';
+const SKELETON_DOWN = '#f2c94c';
+const SKELETON_OTHER = '#a8a39999';
+const SKELETON_JOINT = '#ece8df';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const home = $('home');
+const app = $('app');
+const homeStart = $<HTMLButtonElement>('home-start');
+const homeBtn = $<HTMLButtonElement>('home-btn');
+const leaveDialog = $<HTMLDialogElement>('leave-dialog');
 const video = $<HTMLVideoElement>('video');
 const canvas = $<HTMLCanvasElement>('overlay');
 const ctx = canvas.getContext('2d')!;
@@ -98,58 +107,126 @@ let wod: WodProgress | null = null;
 multiToggle.checked = loadSetting(MULTI_KEY) === '1';
 
 let detector: Detector | null = null;
+let detectorLoad: Promise<Detector> | null = null;
 let stream: MediaStream | null = null;
 let facingMode: 'user' | 'environment' = 'user';
+let screen: 'home' | 'training' = 'home';
+let paused = true;
+let cameraVersion = 0;
+let starting: Promise<boolean> | null = null;
+let leaveFromBack = false;
+let homeNavigationPending = false;
 let loopRunning = false;
+let frameId = 0;
 let lastInferenceAt = 0;
 let lastTimestamp = 0;
 let fpsWindow: number[] = [];
 let inferMsAvg = 0;
 let feedbackTimer = 0;
-let noPoseHint = 'No person detected';
+let summaryTimer = 0;
+let noPoseHint = 'Step into frame';
 
 // ---------- Camera + model ----------
 
-async function startCamera(): Promise<void> {
-  stream?.getTracks().forEach((t) => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({
+async function startCamera(version: number): Promise<void> {
+  const requestedStream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
     audio: false,
   });
+  // The permission prompt can outlive the visit to training.
+  if (version !== cameraVersion) {
+    requestedStream.getTracks().forEach((track) => track.stop());
+    return;
+  }
+  stream = requestedStream;
   video.srcObject = stream;
   await video.play();
+  if (version !== cameraVersion) return;
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   stage.classList.toggle('mirrored', facingMode === 'user');
 }
 
-/** Starts camera + model once. Returns false if it failed (error shown on the start screen). */
-async function ensureStarted(): Promise<boolean> {
-  if (detector && stream) return true;
-  startBtn.disabled = true;
-  statusEl.className = 'status';
+function stopCamera(): void {
+  cameraVersion++;
+  starting = null;
+  paused = true;
+  if (loopRunning) {
+    if ('cancelVideoFrameCallback' in video) video.cancelVideoFrameCallback(frameId);
+    else cancelAnimationFrame(frameId);
+    loopRunning = false;
+  }
+  stream?.getTracks().forEach((track) => track.stop());
+  video.srcObject = null;
+  stream = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  showHint(null);
+  tracker.reset();
+  angleFilter.reset();
+  fpsWindow.length = 0;
+  inferMsAvg = 0;
+}
+
+async function loadDetector(): Promise<Detector> {
+  let numPoses = multiToggle.checked ? MULTI_MAX_POSES : 1;
+  let loaded: Detector | null = null;
   try {
-    statusEl.textContent = 'Starting camera…';
-    await startCamera();
-    statusEl.textContent = 'Loading pose model…';
-    detector ??= await createDetector(multiToggle.checked ? MULTI_MAX_POSES : 1);
-    dbg.backend.textContent = detector.delegate;
-    startScreen.hidden = true;
-    if (!loopRunning) {
-      loopRunning = true;
-      scheduleNextFrame();
+    loaded = await createDetector(numPoses);
+    while ((numPoses === MULTI_MAX_POSES) !== multiToggle.checked) {
+      numPoses = multiToggle.checked ? MULTI_MAX_POSES : 1;
+      await loaded.landmarker.setOptions({ numPoses });
     }
+    detector = loaded;
+    return loaded;
+  } catch (err) {
+    loaded?.landmarker.close();
+    throw err;
+  } finally {
+    detectorLoad = null;
+  }
+}
+
+/** Starts camera + model once. Returns false if it failed (error shown on the start screen). */
+function ensureStarted(): Promise<boolean> {
+  if (screen !== 'training') return Promise.resolve(false);
+  if (starting) return starting;
+  if (loopRunning) return Promise.resolve(true);
+  paused = false;
+  const version = ++cameraVersion;
+  starting = startTrainingCamera(version);
+  return starting;
+}
+
+async function startTrainingCamera(version: number): Promise<boolean> {
+  startScreen.hidden = false;
+  startBtn.hidden = true;
+  statusEl.className = 'status';
+  statusEl.textContent = 'Camera on…';
+  try {
+    await startCamera(version);
+    if (version !== cameraVersion) return false;
+    statusEl.textContent = 'Warming up…';
+    const readyDetector = detector ?? await (detectorLoad ??= loadDetector());
+    if (version !== cameraVersion) return false;
+    dbg.backend.textContent = readyDetector.delegate;
+    startScreen.hidden = true;
+    if (startScreen.contains(document.activeElement)) homeBtn.focus();
+    loopRunning = true;
+    scheduleNextFrame();
     return true;
   } catch (err) {
+    if (version !== cameraVersion) return false;
     console.error(err);
-    startScreen.hidden = false;
+    stopCamera();
     statusEl.className = 'status error';
     statusEl.textContent =
       err instanceof DOMException && err.name === 'NotAllowedError'
-        ? 'Camera permission denied. Allow camera access and try again.'
-        : `Could not start: ${(err as Error).message}`;
-    startBtn.disabled = false;
+        ? 'No camera access. Allow it, then retry.'
+        : `Camera failed: ${err instanceof Error ? err.message : String(err)}`;
+    startBtn.hidden = false;
     return false;
+  } finally {
+    if (version === cameraVersion) starting = null;
   }
 }
 
@@ -157,13 +234,14 @@ async function ensureStarted(): Promise<boolean> {
 
 function scheduleNextFrame(): void {
   if ('requestVideoFrameCallback' in video) {
-    video.requestVideoFrameCallback(() => onFrame());
+    frameId = video.requestVideoFrameCallback(onFrame);
   } else {
-    requestAnimationFrame(() => onFrame());
+    frameId = requestAnimationFrame(onFrame);
   }
 }
 
 function onFrame(): void {
+  if (paused) return;
   const now = performance.now();
   if (detector && !document.hidden && video.readyState >= 2 && now - lastInferenceAt >= MIN_FRAME_GAP_MS) {
     lastInferenceAt = now;
@@ -189,7 +267,7 @@ function processFrame(now: number): void {
   const world = idx === null ? undefined : result.worldLandmarks[idx];
 
   drawSkeletons(result.landmarks, idx);
-  noPoseHint = result.landmarks.length ? 'Lost the athlete: tap them to follow' : 'No person detected';
+  noPoseHint = result.landmarks.length ? 'Tap your athlete' : 'Step into frame';
 
   if (autoMode && !autoDetector.locked) {
     detectMovement(image, world, now);
@@ -224,7 +302,7 @@ function detectMovement(image: Point3[] | undefined, world: Point3[] | undefined
     return;
   }
   const leader = autoDetector.leader(now);
-  showHint(leader ? `Looks like: ${leader.def.name} (${leader.reps}/${autoDetector.repsToLock})` : `Detecting… do ${autoDetector.repsToLock} reps`);
+  showHint(leader ? `Reading: ${leader.def.name} (${leader.reps}/${autoDetector.repsToLock})` : `Do ${autoDetector.repsToLock} reps`);
   dbg.angle.textContent = '—';
   dbg.side.textContent = '—';
   const locked = autoDetector.update(image, world, now);
@@ -298,8 +376,9 @@ function advanceWod(now: number): void {
     if (e.type === 'segmentDone') {
       setActiveExercise(getExercise(e.next.exerciseId));
       beep(990, 200);
-      const roundDone = events.some((x) => x.type === 'roundDone');
-      speak(`${roundDone ? `Round ${wod.round}. ` : ''}${e.next.reps} ${getExercise(e.next.exerciseId).name}`);
+      const roundDone = events.some((event) => event.type === 'roundDone');
+      if (roundDone) speak(`Round ${wod.round}.`);
+      speak(wodNextCue(e.next.reps, e.next.exerciseId), !roundDone);
       announced = true;
     }
   }
@@ -329,13 +408,14 @@ function handleClockEvent(event: ClockEvent): void {
       const msg = wod
         ? wodFinishMessage(event.reason, time)
         : event.reason === 'target'
-          ? `Done! ${reps} reps in ${time}`
+          ? `Done. ${reps} reps, ${time}`
           : event.reason === 'stopped'
-            ? `Stopped. ${reps} reps in ${time}`
+            ? `Stopped. ${reps} reps, ${time}`
             : `Time! ${reps} reps`;
       showFeedback(msg, 6000);
       speak(msg);
-      setTimeout(openSummary, 1500);
+      clearTimeout(summaryTimer);
+      summaryTimer = window.setTimeout(openSummary, 1500);
       break;
     }
   }
@@ -343,17 +423,27 @@ function handleClockEvent(event: ClockEvent): void {
 }
 
 setInterval(() => {
+  if (screen !== 'training') return;
   const now = performance.now();
   for (const e of clock.tick(now)) handleClockEvent(e);
   renderClock(now);
 }, CLOCK_TICK_MS);
 
+function workoutActive(): boolean {
+  return clock.status === 'countdown' || clock.status === 'running';
+}
+
+function stopWorkout(): void {
+  const event = clock.stop(performance.now());
+  if (event) handleClockEvent(event);
+}
+
 function wodFinishMessage(reason: string, time: string): string {
   const w = wod!;
-  if (reason === 'target') return `Done! ${w.def.name} in ${time}`;
+  if (reason === 'target') return `${w.def.name} done. ${time}`;
   const score = w.roundsPlusReps() ?? '';
-  if (reason === 'stopped') return `Stopped at ${time}. ${score}`;
-  return w.def.type === 'amrap' ? `Time! ${score}` : `Time cap! ${score}`;
+  if (reason === 'stopped') return `Stopped. ${score || time}`;
+  return `Time! ${score}`;
 }
 
 function readClockMode(): ClockMode {
@@ -374,6 +464,7 @@ function readClockMode(): ClockMode {
 }
 
 function openSummary(): void {
+  if (screen !== 'training' || leaveDialog.open) return;
   const now = performance.now();
   const startAt = clock.startedAt ?? now;
   const a = analyze(clock.reps, clock.noReps, startAt, startAt + clock.elapsedMs(now), (id) => getExercise(id).name);
@@ -418,10 +509,10 @@ function drawSkeletons(poses: Point3[][], trackedIdx: number | null): void {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!skeletonToggle.checked) return;
   poses.forEach((lm, i) => {
-    if (i !== trackedIdx) drawSkeleton(lm, 'rgba(160, 170, 185, 0.6)', 2, false);
+    if (i !== trackedIdx) drawSkeleton(lm, SKELETON_OTHER, 2, false);
   });
   if (trackedIdx !== null && poses[trackedIdx]) {
-    drawSkeleton(poses[trackedIdx], counter.phase === 'down' ? '#ffb020' : '#3ddc84', 4, true);
+    drawSkeleton(poses[trackedIdx], counter.phase === 'down' ? SKELETON_DOWN : SKELETON_UP, 4, true);
   }
 }
 
@@ -442,7 +533,7 @@ function drawSkeleton(landmarks: Point3[], color: string, lineWidth: number, joi
   ctx.stroke();
   if (!joints) return;
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = SKELETON_JOINT;
   for (const p of landmarks) {
     if ((p.visibility ?? 1) < 0.5) continue;
     ctx.beginPath();
@@ -461,6 +552,10 @@ function renderCount(): void {
   }
 }
 
+function wodNextCue(reps: number, exerciseId: string): string {
+  return `Next: ${reps} ${getExercise(exerciseId).name}`;
+}
+
 function renderWod(): void {
   wodEls.status.hidden = !wod;
   wodEls.next.hidden = !wod;
@@ -470,12 +565,12 @@ function renderWod(): void {
   wodEls.round.textContent = `${d.name.toUpperCase()} · ROUND ${wod.round}${d.type === 'forTime' ? ` / ${d.rounds}` : ''}`;
   wodEls.current.textContent = wod.finished ? 'Finished' : getExercise(wod.current.exerciseId).name;
   const next = wod.finished ? null : wod.upNext;
-  wodEls.next.textContent = next ? `Next: ${next.reps} ${getExercise(next.exerciseId).name}` : wod.finished ? '' : 'Last movement!';
+  wodEls.next.textContent = next ? wodNextCue(next.reps, next.exerciseId) : wod.finished ? '' : 'Last one';
 }
 
 function renderPhase(): void {
   if (autoMode && !autoDetector.locked) {
-    phaseEl.textContent = 'DETECTING…';
+    phaseEl.textContent = 'READING…';
     phaseEl.className = 'phase';
     return;
   }
@@ -500,10 +595,10 @@ function renderWorkoutControls(): void {
   const amrap = wodEls.type.value === 'amrap';
   wodEls.roundsField.hidden = amrap;
   wodEls.minutesLabel.textContent = amrap ? 'Duration (min)' : 'Cap (min)';
-  const active = clock.status === 'countdown' || clock.status === 'running';
+  const active = workoutActive();
   for (const el of [wodEls.preset, wodEls.type, wodEls.rounds, wodEls.minutes, wodEls.text]) el.disabled = active;
   for (const btn of picker.querySelectorAll('button')) btn.disabled = active && wod !== null;
-  workoutBtn.textContent = active ? 'Stop' : clock.status === 'finished' ? 'Start again' : 'Start workout';
+  workoutBtn.textContent = active ? 'Stop' : clock.status === 'finished' ? 'Go again' : 'Start the clock';
   workoutBtn.classList.toggle('stop', active);
   modeSelect.disabled = active;
   minutesInput.disabled = active;
@@ -521,6 +616,94 @@ function showFeedback(text: string, ms = 1500): void {
   feedbackTimer = window.setTimeout(() => (feedbackEl.textContent = ''), ms);
 }
 
+// ---------- Screens ----------
+
+function showHome(): void {
+  screen = 'home';
+  clearTimeout(summaryTimer);
+  summaryDialog.close();
+  app.hidden = true;
+  home.hidden = false;
+  window.scrollTo(0, 0);
+  homeStart.focus({ preventScroll: true });
+}
+
+function showTraining(): void {
+  screen = 'training';
+  home.hidden = true;
+  app.hidden = false;
+  window.scrollTo(0, 0);
+  homeBtn.focus({ preventScroll: true });
+}
+
+function leaveTraining(): void {
+  stopCamera();
+  counter.reset();
+  if (!autoDetector.locked) autoDetector.reset();
+  renderPhase();
+  showHome();
+}
+
+function backToHome(): void {
+  if (homeNavigationPending) return;
+  homeNavigationPending = true;
+  history.back();
+}
+
+function requestHome(fromBack = false): void {
+  if (screen !== 'training') return;
+  if (!workoutActive()) {
+    if (fromBack) leaveTraining();
+    else backToHome();
+    return;
+  }
+  leaveFromBack ||= fromBack;
+  summaryDialog.close();
+  if (!leaveDialog.open) leaveDialog.showModal();
+}
+
+function cancelLeave(): void {
+  if (leaveFromBack) history.pushState({ screen: 'training' }, '');
+  leaveFromBack = false;
+  leaveDialog.close();
+}
+
+history.replaceState({ screen: 'home' }, '');
+window.addEventListener('popstate', (event) => {
+  homeNavigationPending = false;
+  if (event.state?.screen === 'training') {
+    if (screen === 'home') backToHome();
+    else leaveFromBack = false;
+    return;
+  }
+  requestHome(true);
+});
+
+homeStart.addEventListener('click', async () => {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    $('home-unsupported').hidden = false;
+    return;
+  }
+  showTraining();
+  history.pushState({ screen: 'training' }, '');
+  if (await ensureStarted()) speak('Ready');
+});
+
+homeBtn.addEventListener('click', () => requestHome());
+$('overlay-home').addEventListener('click', () => requestHome());
+$('leave-cancel').addEventListener('click', cancelLeave);
+leaveDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  cancelLeave();
+});
+$('leave-confirm').addEventListener('click', () => {
+  leaveDialog.close();
+  stopWorkout();
+  if (leaveFromBack) leaveTraining();
+  else backToHome();
+  leaveFromBack = false;
+});
+
 // ---------- Wiring ----------
 
 startBtn.addEventListener('click', async () => {
@@ -532,8 +715,11 @@ $('summary-btn').addEventListener('click', openSummary);
 $('summary-close').addEventListener('click', () => summaryDialog.close());
 
 $('flip-btn').addEventListener('click', async () => {
+  if (starting) return;
   facingMode = facingMode === 'user' ? 'environment' : 'user';
-  if (stream) await startCamera();
+  if (!stream) return;
+  stopCamera();
+  await ensureStarted();
 });
 
 voiceToggle.addEventListener('change', () => setVoiceEnabled(voiceToggle.checked));
@@ -542,7 +728,7 @@ multiToggle.addEventListener('change', async () => {
   saveSetting(MULTI_KEY, multiToggle.checked ? '1' : '0');
   tracker.reset();
   await detector?.landmarker.setOptions({ numPoses: multiToggle.checked ? MULTI_MAX_POSES : 1 });
-  showFeedback(multiToggle.checked ? 'Tap the athlete to follow' : 'Single person mode', 3000);
+  showFeedback(multiToggle.checked ? 'Tap your athlete' : 'Single person mode', 3000);
 });
 
 // Tap a person on the video to follow them.
@@ -560,11 +746,11 @@ minutesInput.addEventListener('change', resetAll);
 targetInput.addEventListener('change', resetAll);
 
 workoutBtn.addEventListener('click', async () => {
-  if (clock.status === 'countdown' || clock.status === 'running') {
-    const e = clock.stop(performance.now());
-    if (e) handleClockEvent(e);
+  if (workoutActive()) {
+    stopWorkout();
     return;
   }
+  if (starting) return;
   let def: WodDef | null = null;
   if (modeSelect.value === 'wod') {
     const parsed = readWodDef();
@@ -662,10 +848,10 @@ function renderPicker(): void {
   for (const btn of picker.querySelectorAll('button')) {
     const isAuto = btn.dataset.id === AUTO_ID;
     btn.setAttribute('aria-checked', String(autoMode ? isAuto : btn.dataset.id === exercise.id));
-    if (isAuto) btn.textContent = detected ? `Auto: ${detected.name}` : 'Auto detect';
+    if (isAuto) btn.textContent = detected ? `Auto: ${detected.name}` : 'Auto';
   }
   setupHintEl.textContent = autoMode && !detected
-    ? 'Auto detect: start moving and the app recognises the movement after 2 reps. Keep your whole body in frame.'
+    ? 'Just move. 2 reps and it locks in. Whole body in frame.'
     : exercise.setupHint;
   dbg.metricLabel.textContent = autoMode && !detected ? 'Metric' : exercise.metricLabel;
 }
@@ -676,12 +862,12 @@ for (const ex of [AUTO_ID, ...EXERCISES] as const) {
   btn.type = 'button';
   btn.role = 'radio';
   btn.dataset.id = id;
-  btn.textContent = ex === AUTO_ID ? 'Auto detect' : ex.name;
+  btn.textContent = ex === AUTO_ID ? 'Auto' : ex.name;
   if (ex === AUTO_ID) btn.classList.add('auto');
   btn.addEventListener('click', () => {
     if (ex === AUTO_ID ? autoMode : !autoMode && ex.id === exercise.id) return;
     selectExercise(ex);
-    if (startScreen.hidden) speak(ex === AUTO_ID ? 'Auto detect' : ex.name);
+    if (startScreen.hidden) speak(ex === AUTO_ID ? 'Auto' : ex.name);
   });
   picker.append(btn);
 }
