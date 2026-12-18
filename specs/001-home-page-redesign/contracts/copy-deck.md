@@ -10,7 +10,7 @@ check the app against this file. "Keep" means the current text already fits the 
 - Sentence case, except phase labels and the count overlay, which are uppercase.
 - No emoji, no "AI", "smart", "magic" or "powered by". Exclamation marks only in "Go!" and "Time!".
 - Numbers as digits. Times as `m:ss`.
-- App name: **Chalkline** (working name, see [research.md § R6](../research.md#r6-name-and-voice)).
+- App name **Chalkline**, confirmed by the user. See [research.md § R6](../research.md#r6-name-and-voice).
 
 ## Home page (new)
 
@@ -97,7 +97,7 @@ Setup hints may be longer (they're read before moving, not mid-rep), max 2 short
 | Jumping jack | visibility hint | Face me. Whole body in view. |
 | Jumping jack | partialReason | Arms all the way up (keep) |
 | KB swing | setupHint | 2–3 m away, hip height, side-on. Bell overhead in frame. |
-| KB swing | visibility hint | Turn sideways. Arms to knees in view. |
+| KB swing | visibility hint | Side-on. Arms to knees in view. |
 | KB swing | partialReason / topReason | Bell overhead / Hinge back |
 | Wall ball / Thruster | setupHint | 2–3 m away, 45° to your side. Full body and arms in frame. |
 | Wall ball / Thruster | visibility hint | Step back. Show arms and legs. |

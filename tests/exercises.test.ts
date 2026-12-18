@@ -64,7 +64,7 @@ describe('pushup.measure', () => {
   it('rejects an upright torso (standing, not in push-up position)', () => {
     const lm = plank('straight', 0.8);
     const m = pushup.measure(lm, lm);
-    expect(m).toEqual({ ok: false, hint: 'Get into push-up position' });
+    expect(m).toEqual({ ok: false, hint: 'Get in plank' });
   });
 
   it('asks to turn sideways when arm joints are not visible', () => {

@@ -15,8 +15,9 @@ export interface SummaryElements {
 export function renderSummary(a: Analysis, els: SummaryElements, nameOf: (id: string) => string): void {
   renderTiles(a, els.tiles);
   const unit = a.bucketMs === 60_000 ? 'minute' : '15 s';
-  els.chartTitle.textContent = `Reps per ${unit}`;
-  renderChart(a, els.chart, els.tip);
+  const caption = `Reps per ${unit}`;
+  els.chartTitle.textContent = caption;
+  renderChart(a, els.chart, els.tip, caption);
   renderTable(a, els.table, nameOf);
   els.insights.replaceChildren(
     ...a.insights.map((text) => {
@@ -54,19 +55,13 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
   return el;
 }
 
-/** Bar with a 4px rounded data-end, square at the baseline. */
-function barPath(x: number, y: number, w: number, h: number): string {
-  const r = Math.min(4, w / 2, h);
-  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
-}
-
 function niceMax(v: number): number {
   if (v <= 5) return 5;
   const step = v <= 20 ? 5 : 10;
   return Math.ceil(v / step) * step;
 }
 
-function renderChart(a: Analysis, host: HTMLElement, tip: HTMLElement): void {
+function renderChart(a: Analysis, host: HTMLElement, tip: HTMLElement, caption: string): void {
   const W = 600;
   const H = 200;
   const m = { top: 20, right: 8, bottom: 24, left: 30 };
@@ -78,7 +73,7 @@ function renderChart(a: Analysis, host: HTMLElement, tip: HTMLElement): void {
   const barW = Math.max(2, Math.min(band - 2, 36));
   const y = (v: number) => m.top + plotH - (v / max) * plotH;
 
-  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Reps over time' });
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': caption });
 
   for (const v of [0, max / 2, max]) {
     root.append(svg('line', { x1: m.left, x2: W - m.right, y1: y(v), y2: y(v), class: v === 0 ? 'axis' : 'grid' }));
@@ -92,7 +87,7 @@ function renderChart(a: Analysis, host: HTMLElement, tip: HTMLElement): void {
   let peakLabeled = false;
   a.buckets.forEach((b, i) => {
     const x = m.left + i * band + (band - barW) / 2;
-    if (b.reps > 0) root.append(svg('path', { d: barPath(x, y(b.reps), barW, y(0) - y(b.reps)), class: 'bar' }));
+    if (b.reps > 0) root.append(svg('rect', { x, y: y(b.reps), width: barW, height: y(0) - y(b.reps), class: 'bar' }));
 
     if (i % labelEvery === 0) {
       const t = svg('text', { x: m.left + i * band + band / 2, y: H - 6, 'text-anchor': 'middle', class: 'tick' });

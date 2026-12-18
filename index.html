@@ -4,24 +4,78 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rep Counter</title>
+    <title>Chalkline — rep counter</title>
   </head>
   <body>
-    <main id="app">
+    <section id="home" role="main" aria-labelledby="home-title">
+      <div class="home-inner">
+        <header class="home-header">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>CHALKLINE</span>
+        </header>
+        <div class="home-grid">
+          <div class="home-hero">
+            <h1 id="home-title">Every rep counted. <span>Every no-rep called.</span></h1>
+            <p>Set up your phone or laptop, move, and Chalkline keeps the count.</p>
+            <button id="home-start" class="primary" type="button">Start training <span aria-hidden="true">→</span></button>
+            <p class="home-privacy">Video stays on this device. Nothing is uploaded.</p>
+            <p id="home-unsupported" role="alert" hidden>This browser can't open the camera here. Use HTTPS or localhost.</p>
+          </div>
+          <section class="movement-board" aria-labelledby="movement-title">
+            <h2 id="movement-title">On the board</h2>
+            <ul>
+              <li>Air squat</li>
+              <li>Push-up</li>
+              <li>Sit-up</li>
+              <li>Pull-up</li>
+              <li>Lunge</li>
+              <li>Jumping jack</li>
+              <li>KB swing</li>
+              <li>Wall ball / Thruster</li>
+              <li>Burpee</li>
+            </ul>
+          </section>
+          <section class="home-details" aria-labelledby="modes-title">
+            <h2 id="modes-title">How you work</h2>
+            <dl>
+              <dt>Free count</dt><dd>Count reps, no clock.</dd>
+              <dt>AMRAP</dt><dd>Max reps before time runs out.</dd>
+              <dt>For time</dt><dd>Hit the target, fastest wins.</dd>
+              <dt>WOD</dt><dd>Chain movements and rounds. Cindy is ready.</dd>
+            </dl>
+          </section>
+          <section class="home-details" aria-labelledby="setup-title">
+            <h2 id="setup-title">Set the camera</h2>
+            <ol>
+              <li>Prop the camera 2–3 m away, at hip height.</li>
+              <li>Side-on for squats and push-ups. Facing you for jacks and pull-ups.</li>
+              <li>Whole body in frame.</li>
+            </ol>
+          </section>
+        </div>
+      </div>
+    </section>
+    <main id="app" aria-label="Training" hidden>
       <div id="stage">
         <video id="video" playsinline muted></video>
-        <canvas id="overlay"></canvas>
+        <canvas id="overlay" aria-hidden="true"></canvas>
         <div id="hint" class="hint" hidden></div>
         <div id="countdown" class="countdown" hidden></div>
         <div id="start-screen">
-          <h1>Rep Counter</h1>
           <p id="setup-hint"></p>
-          <button id="start-btn">Start camera</button>
-          <p id="status" class="status"></p>
+          <p id="status" class="status" role="status"></p>
+          <div class="overlay-actions">
+            <button id="start-btn" type="button" hidden>Retry</button>
+            <button id="overlay-home" type="button">← Home</button>
+          </div>
         </div>
       </div>
 
       <aside id="panel">
+        <header class="panel-header">
+          <button id="home-btn" type="button">← Home</button>
+          <h1>CHALKLINE</h1>
+        </header>
         <div id="exercise-picker" class="picker" role="radiogroup" aria-label="Movement"></div>
         <div class="count-box">
           <div id="wod-status" class="wod-status" hidden>
@@ -39,9 +93,9 @@
             Mode
             <select id="mode-select">
               <option value="free">Free count</option>
-              <option value="amrap">AMRAP: max reps in time</option>
-              <option value="forTime">For time: N reps, fastest</option>
-              <option value="wod">WOD: multiple movements</option>
+              <option value="amrap">AMRAP</option>
+              <option value="forTime">For time</option>
+              <option value="wod">WOD</option>
             </select>
           </label>
           <div class="field-row">
@@ -60,20 +114,20 @@
               <label class="field" id="wod-rounds-field">Rounds <input id="wod-rounds" type="number" min="1" step="1" value="2" /></label>
               <label class="field"><span id="wod-minutes-label">Cap (min)</span> <input id="wod-minutes" type="number" min="1" step="1" value="5" /></label>
             </div>
-            <label class="field">Movements, one per line
+            <label class="field">One movement per line
               <textarea id="wod-text" rows="4" spellcheck="false" placeholder="5 pull-ups&#10;10 push-ups&#10;15 air squats"></textarea>
             </label>
             <div id="wod-error" class="wod-error" role="alert"></div>
           </div>
-          <button id="workout-btn" class="primary" hidden>Start workout</button>
+          <button id="workout-btn" class="primary" hidden>Start the clock</button>
         </section>
         <div class="controls">
           <button id="reset-btn">Reset</button>
-          <button id="flip-btn">Flip camera</button>
+          <button id="flip-btn">Flip</button>
           <button id="summary-btn">Summary</button>
           <label><input type="checkbox" id="voice-toggle" checked /> Voice</label>
           <label><input type="checkbox" id="skeleton-toggle" checked /> Skeleton</label>
-          <label title="Tracks up to 4 people and follows one athlete. Uses more CPU."><input type="checkbox" id="multi-toggle" /> Several people in view</label>
+          <label title="Tracks up to 4 people. Tap one to follow. Uses more battery."><input type="checkbox" id="multi-toggle" /> Crowd mode</label>
         </div>
         <dl id="debug">
           <dt id="dbg-metric-label">Angle</dt><dd id="dbg-angle">—</dd>
@@ -84,9 +138,16 @@
         </dl>
       </aside>
     </main>
+    <dialog id="leave-dialog" aria-labelledby="leave-title">
+      <h2 id="leave-title">End the workout?</h2>
+      <div class="overlay-actions">
+        <button id="leave-confirm" class="primary" type="button">End workout</button>
+        <button id="leave-cancel" type="button" autofocus>Keep going</button>
+      </div>
+    </dialog>
     <dialog id="summary" class="summary" aria-labelledby="summary-title">
       <header>
-        <h2 id="summary-title">Workout summary</h2>
+        <h2 id="summary-title">The board</h2>
         <button id="summary-close" type="button">Close</button>
       </header>
       <div id="summary-tiles" class="tiles"></div>
@@ -97,10 +158,10 @@
           <div id="chart-tip" class="chart-tip" hidden></div>
         </div>
       </figure>
-      <h3>Analysis</h3>
+      <h3>Coach's notes</h3>
       <ul id="summary-insights" class="insights"></ul>
       <details>
-        <summary>Table view</summary>
+        <summary>Show as table</summary>
         <table id="summary-table"></table>
       </details>
     </dialog>

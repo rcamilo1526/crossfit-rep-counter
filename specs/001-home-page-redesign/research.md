@@ -88,14 +88,13 @@ rejected.
 
 ## R6. Name and voice
 
-- **Decision**: Working name **Chalkline**, in the page title, home page header, favicon and summary
-  header. Coach voice: imperative, 1–6 words for live cues, no exclamation marks except "Go!" and
+- **Decision**: The user confirmed **Chalkline** as the app name. Coach voice: imperative,
+  1–6 words for live cues, no exclamation marks except "Go!" and
   "Time!", no emoji, no "AI" or "smart" wording. Every string is listed in
   [contracts/copy-deck.md](contracts/copy-deck.md), the single reference for the rewrite.
 - **Rationale**: The user chose a new name with a coach voice. Short cues are easier to read and hear
   between reps (FR-012).
-- **Alternatives considered for the name** (for the user to pick from): Chalkline, No Rep, Rep Board,
-  Box Count. Swapping it is one find-and-replace across `index.html`, `favicon.svg` and the copy deck.
+- **Names considered**: Chalkline, No Rep, Rep Board and Box Count.
 
 ## R7. Where strings live
 

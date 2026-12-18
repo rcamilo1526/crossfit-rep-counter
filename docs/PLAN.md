@@ -5,6 +5,9 @@ A web app that opens your camera, tracks your body in real time, and counts reps
 (air squats, push-ups, sit-ups, pull-ups, jumping jacks, KB swings, wall balls/thrusters, lunges, later burpees).
 Everything runs **on-device in the browser**, so there's no server, no video upload, and CPU/GPU load stays low.
 
+Chalkline opens on a home screen with setup guidance. **Start training** starts the camera, and
+**Home** stops it while keeping the model ready for the next session. See [Spec 001](../specs/001-home-page-redesign/spec.md).
+
 ### Success criteria (v1)
 - ≥ 20 FPS pose tracking on a mid-range laptop, ≥ 15 FPS on a recent phone.
 - Inference ≤ 30 ms/frame (lite model, GPU delegate).

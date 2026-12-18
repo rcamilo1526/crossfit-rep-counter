@@ -10,7 +10,7 @@ export const jumpingJack: ExerciseDef = {
   id: 'jumpingJack',
   name: 'Jumping jack',
   metricLabel: '180° − arm raise',
-  setupHint: 'Face the camera, 2–3 m away. Your whole body, arms overhead included, must be in frame.',
+  setupHint: 'Face the camera, 2–3 m away. Arms overhead in frame.',
   startLabel: 'ARMS DOWN',
   config: {
     downThreshold: 50,
@@ -21,11 +21,11 @@ export const jumpingJack: ExerciseDef = {
     minRepMs: 300,
   },
   measure(image, world) {
-    if (!allVisible(image, REQUIRED)) return { ok: false, hint: 'Face the camera: your whole body needs to be visible' };
+    if (!allVisible(image, REQUIRED)) return { ok: false, hint: 'Face me. Whole body in view.' };
     const raiseL = armRaiseDeg(world[LM.L_HIP], world[LM.L_SHOULDER], world[LM.L_WRIST]);
     const raiseR = armRaiseDeg(world[LM.R_HIP], world[LM.R_SHOULDER], world[LM.R_WRIST]);
     const value = 180 - (raiseL + raiseR) / 2;
-    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still, re-detecting…' };
+    if (Number.isNaN(value)) return { ok: false, hint: 'Hold still.' };
     const shoulderWidth = horizontalDist(world[LM.L_SHOULDER], world[LM.R_SHOULDER]);
     const feetApart = horizontalDist(world[LM.L_ANKLE], world[LM.R_ANKLE]) > 1.2 * shoulderWidth;
     return { ok: true, value, side: 'both', bottomOk: feetApart };
